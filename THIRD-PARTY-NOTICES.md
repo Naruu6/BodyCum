@@ -10,4 +10,4 @@ BodyCum runs on Koikatsu CharaStudio with [BepInEx](https://github.com/BepInEx/B
 
 The 1.0 DLL embeds shader data derived from Koikatsu and [nHaruka's KKUTS v2.3](https://ux.getuploader.com/nHaruka_KK/download/150). The redistribution terms for those builds are unverified. See [Rendering resources](docs/ASSET-PROVENANCE.md) for the exact files and their sources.
 
-The cover uses generated artwork and Gorvex lettering. The typeface is covered by [the font publisher's license](https://www.myfonts.com/products/regular-gorvex-1215162/licenses).
+The cover uses Gorvex lettering. The typeface is covered by [the font publisher's license](https://www.myfonts.com/products/regular-gorvex-1215162/licenses).

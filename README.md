@@ -1,5 +1,7 @@
 # BodyCum
 
+![BodyCum title in white Gorvex lettering](docs/images/bodycum-cover.png)
+
 BodyCum adds extra controls to **Status → Juices** in Koikatsu CharaStudio. Set the color, opacity, density, and brightness for each character, then pick which hair, accessories, and clothes get the effect.
 
 ## Get started
