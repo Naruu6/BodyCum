@@ -20,6 +20,3 @@ Character settings and surface placements are saved with the scene. Global defau
 
 When you open a saved scene, the effect appears as soon as the hair accessory can be rendered. When you add or change a character, the hair effect may take a moment to appear. Custom meshes with unusual UVs or transparency may look different.
 
-## Roll back
-
-Close CharaStudio and replace the installed DLL with your backup. To uninstall BodyCum, move its DLL out of `BepInEx/plugins`.
