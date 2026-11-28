@@ -14,7 +14,7 @@ BodyCum works alongside the original [SkinEffects](https://github.com/ManlyMarco
 
 - **BodyCum** turns the effect on or off for the selected character. **Juice color**, **Opacity**, **Density**, and **Brightness** change how it looks.
 - **Belly** and **Tongue** each have an amount setting. For **Hair**, **Accessory**, and **Clothes**, choose a slot, pick a level, and adjust **X**, **Y**, and **Size** to place the pattern. **All ON** and **All OFF** select or clear eligible slots together.
-- **F1 → BodyCum → General → Enable BodyCum** applies to every character. Turning it off also restores stock clothing Juices.
+
 
 Character settings and surface placements are saved with the scene. Global defaults and the F1 master switch live in `BepInEx/config/koikatsu.bodycum.cfg`.
 
