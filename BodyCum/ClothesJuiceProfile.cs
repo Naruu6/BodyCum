@@ -8,7 +8,7 @@ namespace BodyCum
     {
         internal const int MinimumSize = HairJuiceProfile.MinimumSize;
         internal const int DefaultSize = HairJuiceProfile.DefaultSize;
-        internal const int MaximumSize = HairJuiceProfile.MaximumSize;
+        internal const int MaximumSize = HairJuiceProfile.MaximumAccessorySize;
 
         internal int Level;
         internal int Horizontal;
@@ -41,12 +41,12 @@ namespace BodyCum
             var x = (int)unchecked((sbyte)data[1]);
             var y = (int)unchecked((sbyte)data[2]);
             var size = (int)data[3];
-            if (Math.Abs(x) > 100 || Math.Abs(y) > 100 || size < MinimumSize || size > MaximumSize)
+            if (Math.Abs(x) > 100 || Math.Abs(y) > 100 || size < MinimumSize || size > HairJuiceProfile.MaximumSize)
                 return false;
 
             Horizontal = x;
             Vertical = y;
-            Size = size;
+            Size = Math.Min(size, MaximumSize);
             return true;
         }
 

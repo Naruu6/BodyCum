@@ -8,7 +8,7 @@ namespace BodyCum
 {
     internal sealed partial class HairJuiceFeature
     {
-        private const float ClothesPatternSpan = .42f;
+        private const float ClothesPatternSpan = .36f;
 
         private readonly Dictionary<OCIChar, ClothesJuiceProfile> _clothesProfiles = new Dictionary<OCIChar, ClothesJuiceProfile>();
 

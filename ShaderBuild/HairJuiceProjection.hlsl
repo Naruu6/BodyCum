@@ -78,10 +78,48 @@ bool hasQuarterTurnedIslands() {
         && max(max(upperR.g, lowerR.g), upright.g) < .09 && max(upperG.r, lowerG.r) < .09;
 }
 
+float2 correctPatternDirection(float2 mask, float2 uv, float2 dx, float2 dy) {
+    float2 atlasUV = frac(uv);
+    float region = _HairDirectionMask.SampleLevel(sampler_HairDirectionMask, atlasUV, 0).r;
+    [branch] if (region > 0.0) {
+        [branch] if (hasQuarterTurnedIslands()) {
+            // Sample the upright copy of the tile with the original texture gradients.
+            float2 uprightUV = frac(atlasUV * 4.0) * .25 + float2(0.0, .75);
+            mask = lerp(mask, _HairPatternTex.SampleGrad(sampler_HairPatternTex, uprightUV, dx, dy).rg, region);
+        }
+    }
+    return mask;
+}
+
+float2 surfacePattern(float2 uv, float2 dx, float2 dy, bool repeatInShader, bool correctDirection) {
+    // Clamp textures otherwise extend a single row or column far beyond the mask.
+    float2 lookup = repeatInShader ? frac(uv) : uv;
+    float2 mask = _HairPatternTex.SampleGrad(sampler_HairPatternTex, lookup, dx, dy).rg;
+    [branch] if (correctDirection)
+        mask = correctPatternDirection(mask, uv, dx, dy);
+    return mask;
+}
+
+float3 hairProjectionWeights(float3 projectedAreas, float headHeight) {
+    float3 facing = projectedAreas * rsqrt(max(dot(projectedAreas, projectedAreas), 1e-30));
+    // Keep the original crown transition. Elsewhere use the top only when
+    // both vertical planes have almost no usable area.
+    float crown = smoothstep(.55, .90, facing.y) * smoothstep(.025, .10, headHeight);
+    float top = max(crown, smoothstep(.93, .995, facing.y));
+    // Most oblique surfaces keep the frontal pattern. Switch horizontally
+    // only when the front is compressed and the side can recover its width.
+    float side = (1.0 - smoothstep(.22, .52, facing.z)) * smoothstep(.28, .47, facing.x);
+    return float3((1.0 - top) * side, top, (1.0 - top) * (1.0 - side));
+}
+
 float4 main(HairFragment input) : SV_Target {
-    // z encodes source alpha, frozen coordinates, the accessory tag, and direction correction.
+    // z encodes source alpha, frozen coordinates, hair, direction correction, and surface projection.
     float4 surface = float4(fmod(_HairJuiceParams.z, 4.0) >= 2.0 ? input.surfacePosition.xyz : input.worldPosition, 1.0);
     float3 projected = float3(dot(_HairProjectionX, surface), dot(_HairProjectionY, surface), dot(_HairProjectionZ, surface));
+    float3 projectedDx = ddx(projected), projectedDy = ddy(projected);
+    bool hair = fmod(_HairJuiceParams.z, 8.0) >= 4.0;
+    float strand = hair && _HairProjectionOffsets.w > .5 ? input.surfacePosition.w : 0.0;
+    float strandDx = ddx(strand), strandDy = ddy(strand);
     float3 distanceFromCenter = abs(projected);
     float boundary = 1.0 - smoothstep(.44, .5, max(distanceFromCenter.x, max(distanceFromCenter.y, distanceFromCenter.z)));
     clip(boundary - .0005);
@@ -104,28 +142,60 @@ float4 main(HairFragment input) : SV_Target {
         clip(sourceAlpha - max(.003, _HairJuiceParams.w));
     }
 
-    // Keep the original head-space XY flow on every surface. The texture's vertical axis must
-    // not turn into head-space depth on selected triangles. Correct sampler bindings provide Repeat.
-    // x2 adds the green channel from the live body's original Juices texture as on skin.
-    float2 uv = (projected.xy + .5) * _HairPatternTex_ST.xy + _HairPatternTex_ST.zw;
-    // Only private accessory geometry carries a per-strand phase in UV1.w.
-    // Apply it after tiling, before both the native sample and its direction lookup.
-    if (fmod(_HairJuiceParams.z, 8.0) >= 4.0 && _HairProjectionOffsets.w > .5)
-        uv.x += input.surfacePosition.w;
-    float2 mask = _HairPatternTex.Sample(sampler_HairPatternTex, uv).rg;
-    float2 dx = ddx(uv), dy = ddy(uv);
-    [branch] if (_HairJuiceParams.z >= 8.0) {
-        float2 atlasUV = frac(uv);
-        float region = _HairDirectionMask.SampleLevel(sampler_HairDirectionMask, atlasUV, 0).r;
-        [branch] if (region > 0.0) {
-            [branch] if (hasQuarterTurnedIslands()) {
-                // The rotated islands are copies of the top-left tile. Sample
-                // its upright counterpart in the same phase and at the same LOD.
-                float2 uprightUV = frac(atlasUV * 4.0) * .25 + float2(0.0, .75);
-                float2 upright = _HairPatternTex.SampleGrad(sampler_HairPatternTex, uprightUV, dx, dy).rg;
-                mask = lerp(mask, upright, region);
-            }
+    float2 scale = _HairPatternTex_ST.xy;
+    float2 offset = _HairPatternTex_ST.zw;
+    float2 frontUV = (projected.xy + .5) * scale + offset + float2(strand, 0.0);
+    float2 frontDx = projectedDx.xy * scale + float2(strandDx, 0.0);
+    float2 frontDy = projectedDy.xy * scale + float2(strandDy, 0.0);
+    bool correctDirection = fmod(_HairJuiceParams.z, 16.0) >= 8.0;
+    float2 mask;
+    [branch] if (_HairJuiceParams.z >= 16.0) {
+        float3 span = _HairProjectionDimensions.xyz;
+        bool repeatInShader = _HairProjectionDimensions.w > .5;
+        // Reference-space derivatives are independent of the view and stay
+        // attached to the original surface as hair and clothes deform.
+        float3 referenceDx = projectedDx * span, referenceDy = projectedDy * span;
+        float3 projectedAreas = abs(cross(referenceDx, referenceDy));
+        float3 weights;
+        if (hair) {
+            weights = hairProjectionWeights(projectedAreas, (projected.y - _HairProjectionOffsets.y) * span.y);
+        } else {
+            float largestArea = max(projectedAreas.x, max(projectedAreas.y, projectedAreas.z));
+            weights = smoothstep(.82, .98, projectedAreas / max(largestArea, 1e-24));
         }
+        float weightSum = weights.x + weights.y + weights.z;
+        mask = 0.0;
+        [branch] if (weights.z > 0.0 || weightSum == 0.0) {
+            mask = surfacePattern(frontUV, frontDx, frontDy, repeatInShader, correctDirection)
+                * (weightSum > 0.0 ? weights.z : 1.0);
+        }
+        [branch] if (weights.x > 0.0) {
+            // The front and side share V so the drips point down on both.
+            float sideDepth = hair ? projected.z - _HairProjectionOffsets.z : projected.z;
+            // Keep part of the original frontal phase when adding depth.
+            // Limiting the X term prevents it cancelling the depth on opposite folds.
+            float keepFrontX = hair ? .5 : 0.0;
+            float originX = lerp(_HairProjectionOffsets.x, projected.x, keepFrontX);
+            float2 sideUV = (float2(originX + sideDepth * span.z / span.x, projected.y) + .5)
+                * scale + offset + float2(strand, 0.0);
+            float2 sideDx = float2(referenceDx.z / span.x + keepFrontX * projectedDx.x, projectedDx.y) * scale
+                + float2(strandDx, 0.0);
+            float2 sideDy = float2(referenceDy.z / span.x + keepFrontX * projectedDy.x, projectedDy.y) * scale
+                + float2(strandDy, 0.0);
+            mask += weights.x * surfacePattern(sideUV, sideDx, sideDy, repeatInShader, correctDirection);
+        }
+        [branch] if (weights.y > 0.0) {
+            // Use the existing crown phase on hair and center the top sample on each garment.
+            float topDepth = hair ? .10 - (projected.z - _HairProjectionOffsets.z) * span.z : -projected.z * span.z;
+            float2 topUV = (float2(projected.x, _HairProjectionOffsets.y + topDepth / span.y) + .5)
+                * scale + offset;
+            float2 topDx = float2(projectedDx.x, -referenceDx.z / span.y) * scale;
+            float2 topDy = float2(projectedDy.x, -referenceDy.z / span.y) * scale;
+            mask += weights.y * surfacePattern(topUV, topDx, topDy, repeatInShader, correctDirection);
+        }
+        mask /= max(1.0, weightSum);
+    } else {
+        mask = surfacePattern(frontUV, frontDx, frontDy, false, correctDirection);
     }
     float pattern = _HairJuiceParams.x >= 1.5 ? max(mask.r, mask.g) : mask.r;
     float bias = 24.0 * saturate(_HairJuiceParams.y) * pattern;

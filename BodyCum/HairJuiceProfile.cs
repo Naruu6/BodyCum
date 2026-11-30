@@ -10,6 +10,9 @@ namespace BodyCum
         internal const int MinimumSize = 20;
         internal const int DefaultSize = 100;
         internal const int MaximumSize = 250;
+        internal const int MaximumAccessorySize = 200;
+
+        internal static int MaximumSizeFor(bool regularHair) => regularHair ? MaximumSize : MaximumAccessorySize;
 
         internal int Level;
         internal int Horizontal;
@@ -49,7 +52,7 @@ namespace BodyCum
             }
         }
 
-        internal static HairJuiceProfile Deserialize(byte[] data)
+        internal static HairJuiceProfile Deserialize(byte[] data, bool regularHair)
         {
             try
             {
@@ -66,6 +69,7 @@ namespace BodyCum
                     if (profile.Level > 2 || Math.Abs(profile.Horizontal) > 100 || Math.Abs(profile.Vertical) > 100 ||
                         profile.Size < MinimumSize || profile.Size > MaximumSize || count < 0 || count > (stream.Length - stream.Position) / 6)
                         return null;
+                    profile.Size = Math.Min(profile.Size, MaximumSizeFor(regularHair));
                     for (var i = 0; i < count; i++)
                     {
                         var slot = reader.ReadInt32();

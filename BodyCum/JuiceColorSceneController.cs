@@ -104,13 +104,13 @@ namespace BodyCum
                     colors.SetTongueLevel(character, tongue[0]);
                 if (data.data.TryGetValue(HairKey(entry.Key), out value) && value is byte[] hairData)
                 {
-                    var profile = HairJuiceProfile.Deserialize(hairData);
+                    var profile = HairJuiceProfile.Deserialize(hairData, false);
                     if (profile != null)
                         hair.RestoreAccessoryProfile(character, profile);
                 }
                 if (data.data.TryGetValue(RegularHairKey(entry.Key), out value) && value is byte[] regularHairData)
                 {
-                    var profile = HairJuiceProfile.Deserialize(regularHairData);
+                    var profile = HairJuiceProfile.Deserialize(regularHairData, true);
                     if (profile != null)
                         hair.SetRegularHair(character, profile);
                 }

@@ -64,7 +64,8 @@ namespace BodyCum
 
             _horizontal = ui.SliderRow(panel, prefix + " X", 2, -100, 100, SetHorizontal, out _horizontalValue);
             _vertical = ui.SliderRow(panel, prefix + " Y", 3, -100, 100, SetVertical, out _verticalValue);
-            _size = ui.SliderRow(panel, prefix + " Size", 4, HairJuiceProfile.MinimumSize, HairJuiceProfile.MaximumSize, SetSize, out _sizeValue);
+            _size = ui.SliderRow(panel, prefix + " Size", 4, HairJuiceProfile.MinimumSize,
+                HairJuiceProfile.MaximumSizeFor(regularHair), SetSize, out _sizeValue);
 
         }
 

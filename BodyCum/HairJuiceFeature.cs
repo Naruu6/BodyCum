@@ -367,19 +367,18 @@ namespace BodyCum
             var drawn = false;
             var hairSurface = slotKey.StartsWith("accessory/", StringComparison.Ordinal) ||
                 slotKey.StartsWith("hair/", StringComparison.Ordinal);
-            var adaptiveHair = hairSurface;
             var dimensions = Vector4.one;
-            if (adaptiveHair)
-            {
-                var x = Mathf.Abs(projection.m00);
-                var y = Mathf.Abs(projection.m11);
-                var z = Mathf.Abs(projection.m22);
-                adaptiveHair = x > .000001f && y > .000001f && z > .000001f &&
-                    !float.IsInfinity(x) && !float.IsInfinity(y) && !float.IsInfinity(z);
-                if (adaptiveHair) dimensions = new Vector4(1f / x, 1f / y, 1f / z, .15f);
-            }
+            var x = Mathf.Abs(projection.m00);
+            var y = Mathf.Abs(projection.m11);
+            var z = Mathf.Abs(projection.m22);
+            var adaptiveSurface = x > .000001f && y > .000001f && z > .000001f &&
+                !float.IsInfinity(x) && !float.IsInfinity(y) && !float.IsInfinity(z);
+            var repeats = pattern.Texture.wrapMode == TextureWrapMode.Repeat;
+            if (adaptiveSurface)
+                dimensions = new Vector4(1f / x, 1f / y, 1f / z, repeats ? 0f : 1f);
+            var adaptiveHair = hairSurface && adaptiveSurface;
             var directionMask = adaptiveHair && pattern.Texture.width == 2048 && pattern.Texture.height == 2048
-                && pattern.Texture.wrapMode == TextureWrapMode.Repeat ? GetDirectionMask() : null;
+                && repeats ? GetDirectionMask() : null;
             foreach (var renderer in _renderers)
             {
                 if (!renderer || !renderer.enabled || (camera.cullingMask & (1 << renderer.gameObject.layer)) == 0 ||
@@ -398,8 +397,7 @@ namespace BodyCum
                     continue;
                 if (adaptiveHair && surface.StrandGroup != null && !SameStrandShaders(surface, sources))
                     surface.StrandGroup = null;
-                var hasStrandOffsets = adaptiveHair && !pendingPlacement && surface.StrandCoordinates != null &&
-                    pattern.Texture.wrapMode == TextureWrapMode.Repeat;
+                var hasStrandOffsets = adaptiveHair && !pendingPlacement && surface.StrandCoordinates != null && repeats;
                 var drawProjection = pendingPlacement
                     ? projection * anchor.worldToLocalMatrix
                     : SurfaceDrawProjection(surface, renderer, projection);
@@ -417,11 +415,15 @@ namespace BodyCum
                     material.SetTextureOffset(PatternTexture, pattern.Offset);
                     SetSource(material, source, color, level, density, underwear);
                     var parameters = material.GetVector(JuiceParameters);
-                    if (adaptiveHair)
+                    if (adaptiveSurface)
                     {
                         material.SetVector(ProjectionDimensions, dimensions);
-                        material.SetVector(ProjectionOffsets, new Vector4(projection.m03, projection.m13, 0f,
+                        material.SetVector(ProjectionOffsets, new Vector4(projection.m03, projection.m13, projection.m23,
                             hasStrandOffsets ? 1f : 0f));
+                        parameters.z += 16f;
+                    }
+                    if (adaptiveHair)
+                    {
                         parameters.z += 4f;
                         if (directionMask)
                         {
