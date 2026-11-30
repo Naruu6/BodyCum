@@ -1,5 +1,5 @@
 {
-  "dllSha256": "9A002D18F5A1AA98895AF14462F53D3D51D1167B84324448380F19E603463F2A",
+  "dllSha256": "552BE33DD503CCC456353FC0AD9DC9EE0BC1C56139DB7EC9890A3218440B8D55",
   "resources": [
     {
       "name": "CustomJuiceColor.bundle",
@@ -13,8 +13,8 @@
     },
     {
       "name": "CustomJuiceColor.Hair.bundle",
-      "bytes": 13280,
-      "sha256": "E34A00776DBF092AE78750A1EB971DB587F98F12DCDD22E825183AFCBFD8D583"
+      "bytes": 14949,
+      "sha256": "60EA58D1DDC1FAC5A165C2F7FB526231DDB691A0637CC91A807055612D0AB9FC"
     },
     {
       "name": "CustomJuiceColor.KKUTS_Tess.bundle",
