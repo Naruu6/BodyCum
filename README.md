@@ -15,6 +15,8 @@ You'll need Windows, Direct3D 11, BepInEx 5, KKAPI 1.42.1 or later, and Extended
 
 ## In Studio
 
+![CharaStudio with Status selected, Juices open, and BodyCum switched on](docs/images/status-juices-on.png)
+
 - Pick **Off**, **x1**, or **x2** for Belly, Tongue, Hair, Accessory, and Clothes. Hair, accessories, and clothes have slot, position, and size controls.
 - The pattern follows accessories and clothes as they move. Save the scene to keep their placement.
 

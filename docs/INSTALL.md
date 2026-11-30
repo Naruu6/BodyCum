@@ -12,9 +12,14 @@ BodyCum works alongside the original [SkinEffects](https://github.com/ManlyMarco
 
 ## Use the controls
 
-1. Select the character you want to edit in CharaStudio.
+1. Select the character you want to edit in the CharaStudio **Workspace**.
+
+   ![A character selected in the CharaStudio Workspace](images/workspace-character-selected.png)
+
 2. Open **Status → Juices**.
 3. Turn on **BodyCum** for that character.
+
+   ![CharaStudio with Status selected, Juices open, and the green BodyCum ON indicator](images/status-juices-on.png)
 
 - Use **Juice color**, **Opacity**, **Density**, and **Brightness** to adjust the effect.
 - **Belly** and **Tongue** each have an amount setting. For **Hair**, **Accessory**, and **Clothes**, choose a slot, pick a level, and adjust **X**, **Y**, and **Size** to place the pattern. **All ON** and **All OFF** select or clear eligible slots together.
