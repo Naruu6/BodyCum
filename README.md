@@ -8,13 +8,13 @@ BodyCum adds extra controls to **Status → Juices** in Koikatsu CharaStudio. Se
 
 1. Close CharaStudio and get `BodyCum.dll` from the [latest release](https://github.com/Naruu6/BodyCum/releases/latest).
 2. Put it in `BepInEx/plugins` under your Koikatsu folder.
-3. Open CharaStudio, select a character, and go to **Status → Juices**.
+3. Open CharaStudio and select the character you want to edit.
+4. Open **Status → Juices** and use **BodyCum** to turn the effect on or off for that character.
 
 You'll need Windows, Direct3D 11, BepInEx 5, KKAPI 1.42.1 or later, and Extended Save. See the [installation guide](docs/INSTALL.md) for links and setup.
 
 ## In Studio
 
-- Use **BodyCum** for the selected character and the **F1** master switch for all characters.
 - Pick **Off**, **x1**, or **x2** for Belly, Tongue, Hair, Accessory, and Clothes. Hair, accessories, and clothes have slot, position, and size controls.
 - The pattern follows accessories and clothes as they move. Save the scene to keep their placement.
 
