@@ -1,11 +1,18 @@
 # Changelog
 
-## 1.0 Final
+## 1.0.0
+
+### Rendering refactor
+
+- Split camera rendering, skin effects, and temporary material overrides into separate components. Named the shader flags so the code is easier to follow.
+- Checked in CharaStudio that scenes saved with the previous build reopen with the same effect settings and placement, and that the effects look the same after an FK pose change.
+
+### Scene loading update
 
 - Hair accessory effects appear on the first rendered frame after a Studio scene loads. Older scenes with no saved placement calculate it on that frame, and scenes with a saved placement reuse it.
 - Tested scene reloads with and without saved placement in CharaStudio. The recorded placement stayed stable after the effect first appeared.
 
-## 1.0.0
+### Initial release
 
 - Overlapping strands on hair accessories get a small sideways shift so the pattern stays close to the original frontal placement.
 - Hair effects appear after their placement settles. If the scene has a saved placement for the same mesh, BodyCum uses it again.

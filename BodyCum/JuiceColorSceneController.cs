@@ -15,7 +15,7 @@ namespace BodyCum
         protected override void OnSceneSave()
         {
             var colors = BodyCumPlugin.JuiceColors;
-            var hair = BodyCumPlugin.HairJuices;
+            var hair = BodyCumPlugin.SurfaceEffects;
             var data = new PluginData { version = 1 };
             foreach (var entry in GetStudio().dicObjectCtrl)
             {
@@ -68,7 +68,7 @@ namespace BodyCum
         protected override void OnSceneLoad(SceneOperationKind operation, ReadOnlyDictionary<int, ObjectCtrlInfo> loadedItems)
         {
             var colors = BodyCumPlugin.JuiceColors;
-            var hair = BodyCumPlugin.HairJuices;
+            var hair = BodyCumPlugin.SurfaceEffects;
             if (operation != SceneOperationKind.Import)
             {
                 BodyCumPlugin.ClearCharacterPower();
@@ -142,7 +142,7 @@ namespace BodyCum
         protected override void OnObjectsCopied(ReadOnlyDictionary<int, ObjectCtrlInfo> copiedItems)
         {
             var colors = BodyCumPlugin.JuiceColors;
-            var hair = BodyCumPlugin.HairJuices;
+            var hair = BodyCumPlugin.SurfaceEffects;
             var objects = GetStudio().dicObjectCtrl;
             foreach (var entry in copiedItems)
             {
@@ -176,7 +176,7 @@ namespace BodyCum
                 BodyCumPlugin.JuiceColors.ResetOverride(character);
                 BodyCumPlugin.JuiceColors.SetBellyLevel(character, 0);
                 BodyCumPlugin.JuiceColors.SetTongueLevel(character, 0);
-                BodyCumPlugin.HairJuices.Remove(character);
+                BodyCumPlugin.SurfaceEffects.Remove(character);
             }
         }
 

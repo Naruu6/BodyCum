@@ -28,7 +28,7 @@ namespace BodyCum
 
         internal static ManualLogSource Log { get; private set; }
         internal static CustomJuiceColor JuiceColors { get; private set; }
-        internal static HairJuiceFeature HairJuices { get; private set; }
+        internal static JuiceSurfaceEffects SurfaceEffects { get; private set; }
         internal static bool IsEnabled => _enabled != null && _enabled.Value;
 
         internal static bool IsCharacterEnabled(OCIChar character) => character != null && !DisabledCharacters.Contains(character);
@@ -61,7 +61,7 @@ namespace BodyCum
             var bodyCumKeys = ReadDefaults(Config.ConfigFilePath);
             JuiceColors = new CustomJuiceColor(Config, Log);
             ImportDefaults(bodyCumKeys);
-            HairJuices = new HairJuiceFeature(JuiceColors, Log);
+            SurfaceEffects = new JuiceSurfaceEffects(JuiceColors, Log);
             _enabled = Config.Bind("General", "Enable BodyCum", true,
                 "Allow BodyCum effects and hide native clothing Juices in Studio. Turning this off restores native Juices for all characters.");
             StudioSaveLoadApi.RegisterExtraBehaviour<JuiceColorSceneController>(JuiceColorSceneController.DataId);
@@ -80,11 +80,11 @@ namespace BodyCum
 
             if (!_effectsActive)
             {
-                HairJuices.Enable();
+                SurfaceEffects.Enable();
                 _effectsActive = true;
             }
             JuiceColors.UpdateMaterials();
-            HairJuices.PrepareNativeLayers();
+            SurfaceEffects.PrepareNativeLayers();
         }
 
         private void OnDisable() => StopEffects();
@@ -92,7 +92,7 @@ namespace BodyCum
         private void OnDestroy()
         {
             StopEffects();
-            HairJuices?.Disable();
+            SurfaceEffects?.Disable();
         }
 
         private void StopEffects()
@@ -101,7 +101,7 @@ namespace BodyCum
                 return;
 
             _effectsActive = false;
-            HairJuices.Disable();
+            SurfaceEffects.Disable();
             JuiceColors.RestoreMaterials();
         }
 

@@ -2,7 +2,7 @@ using Studio;
 
 namespace BodyCum
 {
-    internal sealed partial class HairJuiceFeature
+    internal sealed partial class JuiceSurfaceEffects
     {
         internal bool TryGetAllSlotSelection(OCIChar actor, out bool allSelected)
         {

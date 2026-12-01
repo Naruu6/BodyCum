@@ -33,3 +33,9 @@ Pass a Roslyn `csc.exe` or `csc.dll` to `-CompilerPath`. If you already have dnS
 ```powershell
 pwsh -File .\Build-With-Installed-Roslyn.ps1 -GamePath 'C:\Koikatsu'
 ```
+
+## Release a patch
+
+1. Increase the patch version for each new patch (for example, from `1.0.0` to `1.0.1`). Set it in `BodyCum/BodyCumPlugin.cs` before building. The DLL version follows the plugin version.
+2. Add a plain-English entry to [CHANGELOG.md](../CHANGELOG.md) and the GitHub release notes. Lead with what changed in Studio and mention any steps users need to take.
+3. Build and test the DLL, then update [resource-hashes.json](../resource-hashes.json). Publish the DLL from the matching source revision under the new version tag.

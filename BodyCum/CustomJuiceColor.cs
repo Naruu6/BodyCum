@@ -129,7 +129,7 @@ namespace BodyCum
         internal void UpdateMaterials()
         {
             SkinLayers.Clear();
-            var clothes = BodyCumPlugin.HairJuices;
+            var clothes = BodyCumPlugin.SurfaceEffects;
             var hasClothes = clothes != null && clothes.HasActiveClothes;
             if (!Singleton<KoikatsuStudio>.IsInstance())
             {

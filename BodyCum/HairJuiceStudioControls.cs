@@ -102,10 +102,10 @@ namespace BodyCum
 
         private void Refresh()
         {
-            if (_character == null || BodyCumPlugin.HairJuices == null)
+            if (_character == null || BodyCumPlugin.SurfaceEffects == null)
                 return;
 
-            var profile = BodyCumPlugin.HairJuices.GetHairProfile(_character, _regularHair);
+            var profile = BodyCumPlugin.SurfaceEffects.GetHairProfile(_character, _regularHair);
             var character = _character.charInfo;
             GameObject root;
             string identity;
@@ -126,7 +126,7 @@ namespace BodyCum
             if (hasSlot)
             {
                 var name = _regularHair ? RegularHairJuiceParts.GetLabel(character, _slotIndex, root) :
-                    HairJuiceFeature.GetAccessoryLabel(character, _slotIndex, root);
+                    JuiceSurfaceEffects.GetAccessoryLabel(character, _slotIndex, root);
                 SetSlotLabel((hasSelection ? "[ON] " : "[  ] ") + name);
             }
             else
@@ -178,7 +178,7 @@ namespace BodyCum
         }
 
         private bool TryGetSlot(ChaControl character, int slot, out GameObject root, out string identity) =>
-            HairJuiceFeature.TryGetHairSlot(character, slot, _regularHair, out root, out identity);
+            JuiceSurfaceEffects.TryGetHairSlot(character, slot, _regularHair, out root, out identity);
 
         private int FirstSelectedSlot(ChaControl character, HairJuiceProfile profile)
         {
@@ -219,7 +219,7 @@ namespace BodyCum
         {
             if (_character == null || !TryGetSlot(_character.charInfo, _slotIndex, out _, out var identity))
                 return;
-            var slots = BodyCumPlugin.HairJuices.EditHairProfile(_character, _regularHair).Slots;
+            var slots = BodyCumPlugin.SurfaceEffects.EditHairProfile(_character, _regularHair).Slots;
             if (slots.TryGetValue(_slotIndex, out var selected) && selected == identity)
                 slots.Remove(_slotIndex);
             else
@@ -231,7 +231,7 @@ namespace BodyCum
         {
             if (_character == null)
                 return;
-            BodyCumPlugin.HairJuices.EditHairProfile(_character, _regularHair).Level = value;
+            BodyCumPlugin.SurfaceEffects.EditHairProfile(_character, _regularHair).Level = value;
             Refresh();
         }
 
@@ -240,7 +240,7 @@ namespace BodyCum
             if (_refreshing || _character == null)
                 return;
             var offset = Mathf.RoundToInt(value);
-            BodyCumPlugin.HairJuices.EditHairProfile(_character, _regularHair).Horizontal = offset;
+            BodyCumPlugin.SurfaceEffects.EditHairProfile(_character, _regularHair).Horizontal = offset;
             _horizontalValue.text = offset.ToString();
         }
 
@@ -249,7 +249,7 @@ namespace BodyCum
             if (_refreshing || _character == null)
                 return;
             var offset = Mathf.RoundToInt(value);
-            BodyCumPlugin.HairJuices.EditHairProfile(_character, _regularHair).Vertical = offset;
+            BodyCumPlugin.SurfaceEffects.EditHairProfile(_character, _regularHair).Vertical = offset;
             _verticalValue.text = offset.ToString();
         }
 
@@ -258,7 +258,7 @@ namespace BodyCum
             if (_refreshing || _character == null)
                 return;
             var size = Mathf.RoundToInt(value);
-            BodyCumPlugin.HairJuices.EditHairProfile(_character, _regularHair).Size = size;
+            BodyCumPlugin.SurfaceEffects.EditHairProfile(_character, _regularHair).Size = size;
             _sizeValue.text = size + "%";
         }
     }

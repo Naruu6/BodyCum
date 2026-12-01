@@ -96,9 +96,12 @@ float BellyWindow(float2 uv, bool secondTier) {
     return max(gate, max(frontFlank, rearFlank) * (secondTier ? .96 : .64));
 }
 
+// The skin pass receives only the source-alpha flag from ProjectionFlags.
+static const float ProjectionFlagSampleSourceAlpha = 1.0;
+
 float4 main(SkinFragment input) : SV_Target {
     float sourceAlpha = 1.0;
-    if (_HairJuiceParams.z > .5)
+    if (_HairJuiceParams.z > .5 * ProjectionFlagSampleSourceAlpha)
         sourceAlpha = _HairSourceTex.Sample(sampler_HairSourceTex, input.uv * _HairSourceTex_ST.xy + _HairSourceTex_ST.zw).a;
     if (any(_HairAlphaParams > 0.0)) {
         float4 alpha = _HairAlphaTex.Sample(sampler_HairAlphaTex, input.uv * _HairAlphaTex_ST.xy + _HairAlphaTex_ST.zw);

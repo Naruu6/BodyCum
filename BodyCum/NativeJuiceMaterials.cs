@@ -1,3 +1,5 @@
+using BepInEx.Logging;
+using static BodyCum.JuiceProjectionMaterial;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -6,7 +8,7 @@ namespace BodyCum
 {
     // Overlay-based skins (including ordinary KKUTS) still draw the game's liquid relief
     // beneath our color. Give that pass the same pattern and normal as the overlaid pigment.
-    internal sealed partial class HairJuiceFeature
+    internal sealed partial class NativeJuiceMaterials
     {
         private const string BakeResource = "BodyCum.Resources.CustomJuiceColor.BustBake.bundle";
         private const string NormalTexture = "_Texture3";
@@ -19,6 +21,15 @@ namespace BodyCum
         private readonly Dictionary<Renderer, List<RenderMaterialSlot>> _renderMaterialCopies = new Dictionary<Renderer, List<RenderMaterialSlot>>();
         private readonly List<Renderer> _oldMaterialRenderers = new List<Renderer>();
         private readonly List<Renderer> _overriddenRenderers = new List<Renderer>();
+
+        private readonly CustomJuiceColor _colors;
+        private readonly ManualLogSource _log;
+
+        internal NativeJuiceMaterials(CustomJuiceColor colors, ManualLogSource log)
+        {
+            _colors = colors;
+            _log = log;
+        }
 
         private struct BustTextureKey : IEquatable<BustTextureKey>
         {
@@ -65,7 +76,7 @@ namespace BodyCum
                 if (!_bustBakeTried)
                 {
                     _bustBakeTried = true;
-                    var shader = LoadProjectionShader(BakeResource, "assets/bodycum/bust_pattern_bake.shader", "Hidden/BodyCum/BustPatternBake");
+                    var shader = JuiceProjectionShader.Load(_log, BakeResource, "assets/bodycum/bust_pattern_bake.shader", "Hidden/BodyCum/BustPatternBake");
                     if (shader) _bustBake = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
                 }
                 if (!_bustBake) break;
@@ -161,7 +172,7 @@ namespace BodyCum
             return texture;
         }
 
-        private void BeginMaterialOverrides(Camera camera)
+        internal void BeginMaterialOverrides(Camera camera)
         {
             if (_materialOverrideCamera || !camera || camera.cameraType != CameraType.Game || _renderMaterialCopies.Count == 0) return;
             _materialOverrideCamera = camera;
@@ -181,7 +192,7 @@ namespace BodyCum
             }
         }
 
-        private void EndMaterialOverrides(Camera camera)
+        internal void EndMaterialOverrides(Camera camera)
         {
             if (_materialOverrideCamera == camera) RestoreRenderMaterials();
         }
@@ -234,7 +245,7 @@ namespace BodyCum
             _oldBustAtlases.Clear();
         }
 
-        private void ReleaseNativeLayerResources()
+        internal void ReleaseNativeLayerResources()
         {
             RestoreRenderMaterials();
             TrimNativeLayerResources(-1);

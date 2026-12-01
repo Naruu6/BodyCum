@@ -112,12 +112,20 @@ float3 hairProjectionWeights(float3 projectedAreas, float headHeight) {
     return float3((1.0 - top) * side, top, (1.0 - top) * (1.0 - side));
 }
 
+// Match the packed ProjectionFlags in JuiceProjectionMaterial.cs.
+static const float ProjectionFlagSampleSourceAlpha = 1.0;
+static const float ProjectionFlagFrozenCoordinates = 2.0;
+static const float ProjectionFlagHairSurface = 4.0;
+static const float ProjectionFlagCorrectPatternDirection = 8.0;
+static const float ProjectionFlagAdaptiveProjection = 16.0;
+
 float4 main(HairFragment input) : SV_Target {
     // z encodes source alpha, frozen coordinates, hair, direction correction, and surface projection.
-    float4 surface = float4(fmod(_HairJuiceParams.z, 4.0) >= 2.0 ? input.surfacePosition.xyz : input.worldPosition, 1.0);
+    bool frozenCoordinates = fmod(_HairJuiceParams.z, 2.0 * ProjectionFlagFrozenCoordinates) >= ProjectionFlagFrozenCoordinates;
+    float4 surface = float4(frozenCoordinates ? input.surfacePosition.xyz : input.worldPosition, 1.0);
     float3 projected = float3(dot(_HairProjectionX, surface), dot(_HairProjectionY, surface), dot(_HairProjectionZ, surface));
     float3 projectedDx = ddx(projected), projectedDy = ddy(projected);
-    bool hair = fmod(_HairJuiceParams.z, 8.0) >= 4.0;
+    bool hair = fmod(_HairJuiceParams.z, 2.0 * ProjectionFlagHairSurface) >= ProjectionFlagHairSurface;
     float strand = hair && _HairProjectionOffsets.w > .5 ? input.surfacePosition.w : 0.0;
     float strandDx = ddx(strand), strandDy = ddy(strand);
     float3 distanceFromCenter = abs(projected);
@@ -125,7 +133,7 @@ float4 main(HairFragment input) : SV_Target {
     clip(boundary - .0005);
 
     float sourceAlpha = 1.0;
-    if (fmod(_HairJuiceParams.z, 2.0) > .5)
+    if (fmod(_HairJuiceParams.z, 2.0 * ProjectionFlagSampleSourceAlpha) > .5 * ProjectionFlagSampleSourceAlpha)
         sourceAlpha = _HairSourceTex.Sample(sampler_HairSourceTex, input.uv * _HairSourceTex_ST.xy + _HairSourceTex_ST.zw).a;
     if (_HairAlphaParams.w > .5) {
         // Match main_opaque in both the color and depth passes. Disabled
@@ -147,9 +155,9 @@ float4 main(HairFragment input) : SV_Target {
     float2 frontUV = (projected.xy + .5) * scale + offset + float2(strand, 0.0);
     float2 frontDx = projectedDx.xy * scale + float2(strandDx, 0.0);
     float2 frontDy = projectedDy.xy * scale + float2(strandDy, 0.0);
-    bool correctDirection = fmod(_HairJuiceParams.z, 16.0) >= 8.0;
+    bool correctDirection = fmod(_HairJuiceParams.z, 2.0 * ProjectionFlagCorrectPatternDirection) >= ProjectionFlagCorrectPatternDirection;
     float2 mask;
-    [branch] if (_HairJuiceParams.z >= 16.0) {
+    [branch] if (_HairJuiceParams.z >= ProjectionFlagAdaptiveProjection) {
         float3 span = _HairProjectionDimensions.xyz;
         bool repeatInShader = _HairProjectionDimensions.w > .5;
         // Reference-space derivatives are independent of the view and stay

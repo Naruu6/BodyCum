@@ -6,7 +6,7 @@ using KoikatsuStudio = Studio.Studio;
 
 namespace BodyCum
 {
-    internal sealed partial class HairJuiceFeature
+    internal sealed partial class NativeJuiceMaterials
     {
         // ChaControl.UpdateClothesSiru writes these four regional levels.
         private static readonly int[] NativeClothesLevels =
@@ -15,6 +15,8 @@ namespace BodyCum
             Shader.PropertyToID("_liquidbtop"), Shader.PropertyToID("_liquidbbot")
         };
 
+        private readonly SlotRenderers _slotRenderers = new SlotRenderers();
+        private readonly List<Renderer> _renderers = new List<Renderer>();
         private readonly HashSet<Renderer> _scannedClothes = new HashSet<Renderer>();
 
         private void SuppressNativeClothes(int frame)
@@ -30,11 +32,11 @@ namespace BodyCum
                 var character = actor.charInfo;
                 var body = character.rendBody ? character.rendBody.sharedMaterial : character.customMatBody;
                 var face = character.rendFace ? character.rendFace.sharedMaterial : character.customMatFace;
-                _accessoryRoots.Clear();
-                AddSlotRoots(character.objAccessory);
-                AddSlotRoots(character.objHair);
-                AddSlotRoots(character.objClothes);
-                AddSlotRoots(character.objParts);
+                _slotRenderers.Clear();
+                _slotRenderers.Add(character.objAccessory);
+                _slotRenderers.Add(character.objHair);
+                _slotRenderers.Add(character.objClothes);
+                _slotRenderers.Add(character.objParts);
                 _scannedClothes.Clear();
                 SuppressClothesRoots(character, character.objClothes, body, face, frame);
                 SuppressClothesRoots(character, character.objParts, body, face, frame);
@@ -52,14 +54,14 @@ namespace BodyCum
                 foreach (var renderer in _renderers)
                 {
                     if (!renderer || !renderer.enabled || renderer == character.rendBody || renderer == character.rendFace ||
-                        !BelongsToSlot(renderer.transform, root.transform) || !_scannedClothes.Add(renderer))
+                        !_slotRenderers.Contains(renderer.transform, root.transform) || !_scannedClothes.Add(renderer))
                         continue;
 
                     var materials = renderer.sharedMaterials;
                     for (var index = 0; index < materials.Length; index++)
                     {
                         var source = materials[index];
-                        if (!IsGarmentMaterial(source, body, face) || !HasNativeClothesJuices(source))
+                        if (!ClothesJuiceParts.IsGarmentMaterial(source, body, face) || !HasNativeClothesJuices(source))
                             continue;
 
                         // Use the same render-time material copies as the skin fixes. Unity and the

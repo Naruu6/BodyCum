@@ -1,21 +1,33 @@
-using System.Collections.Generic;
+using BepInEx.Logging;
+using static BodyCum.JuiceProjectionMaterial;
 using UnityEngine;
 using UnityEngine.Rendering;
 
 namespace BodyCum
 {
-    internal sealed partial class HairJuiceFeature
+    internal sealed class SkinJuiceRenderer
     {
         private const string SkinShaderResource = "BodyCum.Resources.CustomJuiceColor.Skin.bundle";
         private const string SkinShaderAsset = "assets/skineffects/bodycum_skin.shader";
         private const string SkinShaderName = "SkinEffects/BodyCum Skin Projection";
         private const string SkinMaskTexture = "_SkinMask";
         private static readonly int InnerBustGain = Shader.PropertyToID("_InnerBustGain");
-        private readonly Dictionary<Renderer, HairMaterials> _skinLayers = new Dictionary<Renderer, HairMaterials>();
+        private readonly CustomJuiceColor _colors;
+        private readonly ManualLogSource _log;
+        private readonly JuiceDrawMaterials _materials = new JuiceDrawMaterials();
         private Shader _skinShader;
         private bool _attemptedSkinShader;
 
-        private bool RecordSkin(Camera camera, ref CommandBuffer buffer, int frame)
+        internal SkinJuiceRenderer(CustomJuiceColor colors, ManualLogSource log)
+        {
+            _colors = colors;
+            _log = log;
+        }
+
+        internal void Trim(int frame) => _materials.Trim(frame);
+        internal void Release() => _materials.Release();
+
+        internal bool Record(Camera camera, JuiceCameraBuffers buffers, ref CommandBuffer buffer, int frame)
         {
             if (_colors.SkinLayers.Count == 0 || !EnsureSkinShader())
                 return false;
@@ -29,10 +41,10 @@ namespace BodyCum
                     !BodyCumPlugin.IsCharacterEnabled(layer.Actor))
                     continue;
 
-                var mesh = GetMesh(renderer);
+                var mesh = SlotRenderers.GetMesh(renderer);
                 if (!mesh || layer.Index >= mesh.subMeshCount)
                     continue;
-                var material = GetDrawMaterial(_skinLayers, _skinShader, renderer, layer.Index, frame);
+                var material = _materials.Get(_skinShader, renderer, layer.Index, frame);
                 material.SetVector(ProjectionX, layer.BodyTiers);
                 material.SetVector(ProjectionY, layer.FaceAndBelly);
                 material.SetVector(InnerBustGain, new Vector4(layer.InnerBustGain.x, layer.InnerBustGain.y, 0f, 0f));
@@ -43,7 +55,7 @@ namespace BodyCum
                 if (layer.Source.GetTag("RenderType", false, "") == "Opaque" && layer.Source.renderQueue < (int)RenderQueue.AlphaTest)
                     material.SetVector(JuiceParameters, new Vector4(0f, layer.Density, 0f, 0f));
 
-                buffer = buffer ?? CreateDrawBuffer(camera);
+                buffer = buffer ?? buffers.Create(camera);
                 buffer.DrawRenderer(renderer, material, layer.Index, 0);
                 drawn = true;
             }
@@ -62,7 +74,7 @@ namespace BodyCum
             if (_attemptedSkinShader)
                 return _skinShader;
             _attemptedSkinShader = true;
-            _skinShader = LoadProjectionShader(SkinShaderResource, SkinShaderAsset, SkinShaderName);
+            _skinShader = JuiceProjectionShader.Load(_log, SkinShaderResource, SkinShaderAsset, SkinShaderName);
             return _skinShader;
         }
     }

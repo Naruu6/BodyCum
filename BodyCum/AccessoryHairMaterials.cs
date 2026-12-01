@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace BodyCum
 {
-    internal sealed partial class HairJuiceFeature
+    internal sealed partial class JuiceSurfaceEffects
     {
         private static bool SameStrandShaders(SurfaceMesh surface, Material[] sources)
         {

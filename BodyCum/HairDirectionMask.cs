@@ -4,9 +4,8 @@ using UnityEngine;
 
 namespace BodyCum
 {
-    internal sealed partial class HairJuiceFeature
+    internal sealed partial class JuiceSurfaceEffects
     {
-        private static readonly int HairDirectionMask = Shader.PropertyToID("_HairDirectionMask");
         private Texture2D _directionMask;
         private bool _triedDirectionMask;
 
@@ -17,7 +16,7 @@ namespace BodyCum
             Texture2D texture = null;
             try
             {
-                using (var stream = typeof(HairJuiceFeature).Assembly.GetManifestResourceStream("BodyCum.Resources.HairDirectionRegions.png"))
+                using (var stream = typeof(JuiceSurfaceEffects).Assembly.GetManifestResourceStream("BodyCum.Resources.HairDirectionRegions.png"))
                 {
                     if (stream == null) throw new IOException("Missing hair direction region map.");
                     using (var reader = new BinaryReader(stream))

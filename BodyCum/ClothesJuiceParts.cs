@@ -74,5 +74,8 @@ namespace BodyCum
             return id.HasValue ? (info?.Category ?? index).ToString(CultureInfo.InvariantCulture) + "/" +
                 id.Value.ToString(CultureInfo.InvariantCulture) : null;
         }
+
+        internal static bool IsGarmentMaterial(Material source, Material body, Material face) =>
+            source && source.shader && source != body && source != face && !JuiceBodyClones.IsBodyCopy(source, body);
     }
 }

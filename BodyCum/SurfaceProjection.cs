@@ -6,12 +6,13 @@ using UnityEngine;
 
 namespace BodyCum
 {
-    internal sealed partial class HairJuiceFeature
+    internal sealed partial class JuiceSurfaceEffects
     {
         private const int PlacementWarmupFrames = 30;
         private readonly Dictionary<OCIChar, SurfaceProjectionState> _surfaceStates = new Dictionary<OCIChar, SurfaceProjectionState>();
         private readonly Dictionary<Renderer, SurfaceMesh> _surfaceMeshes = new Dictionary<Renderer, SurfaceMesh>();
         private readonly Dictionary<Renderer, SurfaceFailure> _surfaceFailures = new Dictionary<Renderer, SurfaceFailure>();
+        private readonly List<Renderer> _expiredRenderers = new List<Renderer>();
 
         private sealed class SurfaceFailure
         {
@@ -113,7 +114,7 @@ namespace BodyCum
             string slotKey, int frame, bool updateSnapshot, out SurfaceMesh surface)
         {
             surface = null;
-            var source = GetMesh(renderer);
+            var source = SlotRenderers.GetMesh(renderer);
             var scale = renderer.transform.lossyScale;
             if (!source || source.vertexCount == 0 || Mathf.Abs(scale.x) < .000001f || Mathf.Abs(scale.y) < .000001f || Mathf.Abs(scale.z) < .000001f ||
                 (_surfaceFailures.TryGetValue(renderer, out var failure) &&
@@ -266,7 +267,7 @@ namespace BodyCum
             var ready = true;
             root.GetComponentsInChildren(true, _renderers);
             foreach (var renderer in _renderers)
-                if (renderer && BelongsToSlot(renderer.transform, root.transform) && GetMesh(renderer) &&
+                if (renderer && _slotRenderers.Contains(renderer.transform, root.transform) && SlotRenderers.GetMesh(renderer) &&
                     TryGetSurfaceMesh(actor, renderer, root.transform, anchor, slotKey, frame, false, out var surface))
                 {
                     if (surface.Reference.CaptureUntil >= frame)
@@ -286,7 +287,7 @@ namespace BodyCum
             foreach (var renderer in _renderers)
             {
                 if (!renderer || !_surfaceMeshes.TryGetValue(renderer, out var surface) ||
-                    surface.Actor != actor || surface.SlotKey != slotKey || surface.Source != GetMesh(renderer) ||
+                    surface.Actor != actor || surface.SlotKey != slotKey || surface.Source != SlotRenderers.GetMesh(renderer) ||
                     surface.StrandGroup == null || surface.Reference.CaptureUntil >= frame)
                     continue;
                 surface.LastFrame = frame;
@@ -324,8 +325,7 @@ namespace BodyCum
         {
             // Camera buffers can outlive the last render of a camera. Remove their mesh references
             // before scene replacement or global OFF retires the snapshots.
-            foreach (var buffer in _buffers.Values)
-                buffer.Clear();
+            _cameraBuffers.ClearCommands();
             _expiredRenderers.Clear();
             foreach (var entry in _surfaceMeshes)
                 if (actor == null || entry.Value.Actor == actor)

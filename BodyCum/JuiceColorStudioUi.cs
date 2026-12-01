@@ -294,7 +294,7 @@ namespace BodyCum
         {
             if (!_allSlots)
                 return;
-            var feature = BodyCumPlugin.HairJuices;
+            var feature = BodyCumPlugin.SurfaceEffects;
             var selected = false;
             _allSlots.interactable = feature != null && feature.TryGetAllSlotSelection(_character, out selected);
             _allSlotsText.text = selected ? "All OFF" : "All ON";
@@ -303,7 +303,7 @@ namespace BodyCum
 
         private void ToggleAllSlots()
         {
-            var feature = BodyCumPlugin.HairJuices;
+            var feature = BodyCumPlugin.SurfaceEffects;
             if (feature == null || !feature.TryGetAllSlotSelection(_character, out var selected))
                 return;
             feature.SetAllSlots(_character, !selected);

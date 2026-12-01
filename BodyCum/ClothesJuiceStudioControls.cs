@@ -76,7 +76,7 @@ namespace BodyCum
         private void Refresh()
         {
             var character = _character?.charInfo;
-            var feature = BodyCumPlugin.HairJuices;
+            var feature = BodyCumPlugin.SurfaceEffects;
             var profile = _character != null && feature != null ? feature.GetClothes(_character) : null;
             if (!ClothesJuiceParts.TryGet(character, _slotIndex, out var root, out var identity))
             {
@@ -161,7 +161,7 @@ namespace BodyCum
 
         private void ToggleSlot()
         {
-            var feature = BodyCumPlugin.HairJuices;
+            var feature = BodyCumPlugin.SurfaceEffects;
             if (_character == null || feature == null || !ClothesJuiceParts.TryGet(_character.charInfo, _slotIndex, out _, out var identity))
                 return;
             var slots = feature.EditClothes(_character).Slots;
@@ -172,7 +172,7 @@ namespace BodyCum
 
         private void SetLevel(int level)
         {
-            var feature = BodyCumPlugin.HairJuices;
+            var feature = BodyCumPlugin.SurfaceEffects;
             if (_character == null || feature == null)
                 return;
             feature.EditClothes(_character).Level = level;
@@ -181,7 +181,7 @@ namespace BodyCum
 
         private void SetHorizontal(float value)
         {
-            var feature = BodyCumPlugin.HairJuices;
+            var feature = BodyCumPlugin.SurfaceEffects;
             if (_refreshing || _character == null || feature == null)
                 return;
             var offset = Mathf.RoundToInt(value);
@@ -191,7 +191,7 @@ namespace BodyCum
 
         private void SetVertical(float value)
         {
-            var feature = BodyCumPlugin.HairJuices;
+            var feature = BodyCumPlugin.SurfaceEffects;
             if (_refreshing || _character == null || feature == null)
                 return;
             var offset = Mathf.RoundToInt(value);
@@ -201,7 +201,7 @@ namespace BodyCum
 
         private void SetSize(float value)
         {
-            var feature = BodyCumPlugin.HairJuices;
+            var feature = BodyCumPlugin.SurfaceEffects;
             if (_refreshing || _character == null || feature == null)
                 return;
             var size = Mathf.RoundToInt(value);

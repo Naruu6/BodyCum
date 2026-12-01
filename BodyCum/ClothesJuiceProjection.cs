@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 
 namespace BodyCum
 {
-    internal sealed partial class HairJuiceFeature
+    internal sealed partial class JuiceSurfaceEffects
     {
         private const float ClothesPatternSpan = .36f;
 
@@ -55,13 +55,13 @@ namespace BodyCum
 
                 var body = character.rendBody ? character.rendBody.sharedMaterial : character.customMatBody;
                 var face = character.rendFace ? character.rendFace.sharedMaterial : character.customMatFace;
-                bool IncludeMaterial(Material source) => IsGarmentMaterial(source, body, face);
+                bool IncludeMaterial(Material source) => ClothesJuiceParts.IsGarmentMaterial(source, body, face);
 
                 var color = settings.ToShaderColor(QualitySettings.activeColorSpace == ColorSpace.Linear);
                 var bodyRoot = character.objBodyBone ? character.objBodyBone.transform : character.transform;
-                _accessoryRoots.Clear();
-                AddSlotRoots(character.objAccessory);
-                AddSlotRoots(character.objClothes);
+                _slotRenderers.Clear();
+                _slotRenderers.Add(character.objAccessory);
+                _slotRenderers.Add(character.objClothes);
                 foreach (var slot in profile.Slots.Keys)
                 {
                     if (!ClothesJuiceParts.TryGet(character, slot, out var root, out var identity) || !root.activeInHierarchy)
@@ -78,7 +78,7 @@ namespace BodyCum
                     var pattern = bodyPattern;
                     pattern.Scale *= span / ClothesPatternSpan;
                     pattern.Offset += (bodyPattern.Scale - pattern.Scale) * .5f;
-                    buffer = buffer ?? CreateDrawBuffer(camera);
+                    buffer = buffer ?? _cameraBuffers.Create(camera);
                     bool underwear = slot == (int)ChaFileDefine.ClothesKind.bra || slot == (int)ChaFileDefine.ClothesKind.shorts;
                     drawn |= RecordSlot(buffer, camera, entry.Key, root, bodyRoot, slotKey, projection, pattern, color, profile.Level,
                         settings.Density / 100f, frame, IncludeMaterial, underwear);
@@ -96,7 +96,7 @@ namespace BodyCum
             root.GetComponentsInChildren(false, _renderers);
             foreach (var renderer in _renderers)
             {
-                if (!renderer || !BelongsToSlot(renderer.transform, root.transform) || !GetMesh(renderer))
+                if (!renderer || !_slotRenderers.Contains(renderer.transform, root.transform) || !SlotRenderers.GetMesh(renderer))
                     continue;
 
                 if (Array.Exists(renderer.sharedMaterials, includeMaterial.Invoke) &&
@@ -142,8 +142,5 @@ namespace BodyCum
                 max = Vector3.Max(max, local);
             }
         }
-
-        private static bool IsGarmentMaterial(Material source, Material body, Material face) =>
-            source && source.shader && source != body && source != face && !JuiceBodyClones.IsBodyCopy(source, body);
     }
 }
