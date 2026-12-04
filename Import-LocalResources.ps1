@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 $pluginFile = (Resolve-Path -LiteralPath $PluginPath).Path
 $manifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'resource-hashes.json') -Raw | ConvertFrom-Json
 if ((Get-FileHash -LiteralPath $pluginFile -Algorithm SHA256).Hash -ne $manifest.dllSha256) {
-    throw 'The supplied DLL does not match the BodyCum 1.0 release checksum.'
+    throw 'The supplied DLL does not match the checksum for this BodyCum release.'
 }
 
 $assembly = [Reflection.Assembly]::Load([IO.File]::ReadAllBytes($pluginFile))

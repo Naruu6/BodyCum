@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+
+- Restored clear body effects on xukmi Skin Plus, Skin Plus Reflect, Skin Plus Tess, and Skin Plus Tess Reflect. The effect keeps the selected color and strengthens the centers of the marks. It follows the skin shader's active clothing cutouts.
+- Fixed flickering on xukmi's Skin Plus Tess and Skin Plus Tess Reflect by matching the effect to the tessellated skin.
+- Existing emission and outfit cutouts still work. Tested both shaders with Vanilla Plus 1.7.2, including tessellation smoothing, displacement, and FK pose changes.
+
 ## 1.0.0
 
 ### Rendering refactor

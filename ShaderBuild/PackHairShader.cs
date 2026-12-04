@@ -2,24 +2,23 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Text;
 using LZ4;
 using UnityPlugin;
-using Object = UnityPlugin.Object;
 
 // Author a two-program Unity 5.6 shader from HLSL and the local shader's serialization template.
 internal static class PackHairShader
 {
     private const long TemplatePathId = -6692073393702066725L;
-    private const long ShaderPathId = 2;
     private static readonly string[] HairTextures = { "_HairSourceTex", "_HairAlphaTex", "_HairPatternTex" };
     private static readonly string[] HairVectors =
     {
         "_HairProjectionX", "_HairProjectionY", "_HairProjectionZ", "_HairJuiceColor",
         "_HairJuiceParams", "_HairSourceTex_ST", "_HairAlphaTex_ST", "_HairAlphaParams", "_HairPatternTex_ST"
     };
+    internal static readonly string[] SkinVectors = HairVectors.Concat(new[] { "_SkinMask_ST", "_InnerBustGain" }).ToArray();
+    internal static readonly string[] SkinTextures = HairTextures.Concat(new[] { "_SkinMask" }).ToArray();
 
     public static int Main(string[] args)
     {
@@ -27,22 +26,10 @@ internal static class PackHairShader
         bool bake = args.Length == 5 && args[4] == "--bust-bake";
         if (args.Length != 4 && !skin && !bake)
         {
-            Console.Error.WriteLine("Usage: PackHairShader.exe <SB3Utility folder> <mm_base.unity3d> <source HLSL> <output bundle> [--skin]");
+            Console.Error.WriteLine("Usage: PackHairShader.exe <SB3Utility folder> <mm_base.unity3d> <source HLSL> <output bundle> [--skin|--bust-bake]");
             return 2;
         }
-        var folders = new[] { Path.GetFullPath(args[0]), Path.Combine(Path.GetFullPath(args[0]), "plugins") };
-        AppDomain.CurrentDomain.AssemblyResolve += (sender, request) =>
-        {
-            var name = new AssemblyName(request.Name).Name + ".dll";
-            foreach (var folder in folders)
-            {
-                var file = Path.Combine(folder, name);
-                if (File.Exists(file))
-                    return Assembly.LoadFrom(file);
-            }
-            return null;
-        };
-
+        Sb3UtilityLoader.Register(args[0]);
         try
         {
             BuildBundle(args[1], args[2], args[3], skin, bake);
@@ -62,12 +49,10 @@ internal static class PackHairShader
         var address = skin ? "assets/skineffects/bodycum_skin.shader" : "assets/skineffects/hair_juice.shader";
         var bundleName = skin ? "skineffects_bodycum_skin" : "skineffects_hair_juice";
         // Skin retains its original C9 mask ST. Hair alone adds C9 dimensions and C10 local offsets.
-        var vectors = skin ? HairVectors.Concat(new[] { "_SkinMask_ST", "_InnerBustGain" }).ToArray() :
+        var vectors = skin ? SkinVectors :
             HairVectors.Concat(new[] { "_HairProjectionDimensions", "_HairProjectionOffsets" }).ToArray();
-        var textures = HairTextures.Concat(new[] { skin ? "_SkinMask" : "_HairDirectionMask" }).ToArray();
-        var sourceCode = File.ReadAllText(hlslPath);
-        if (skin || bake)
-            sourceCode = sourceCode.Replace("#include \"BustPatternWarp.hlsl\"", File.ReadAllText(Path.Combine(Path.GetDirectoryName(hlslPath), "BustPatternWarp.hlsl")));
+        var textures = skin ? SkinTextures : HairTextures.Concat(new[] { "_HairDirectionMask" }).ToArray();
+        var sourceCode = ReadProjectionSource(hlslPath, skin, bake);
         if (bake)
         {
             shaderName = "Hidden/BodyCum/BustPatternBake";
@@ -98,7 +83,7 @@ internal static class PackHairShader
             if (!skin && !bake)
                 ValidateSurfaceChannels(vertex, vertexCode);
             var vectorType = pixel.m_Parameters.m_ConstantBuffers.First().m_VectorParams.First().m_Type;
-            var blob = WritePrograms(GetProgram(raw, 4), GetProgram(raw, 12), vertexCode, pixelCode, vectors, textures);
+            var blob = WritePrograms(ShaderProgramTable.Read(raw, 4), ShaderProgramTable.Read(raw, 12), vertexCode, pixelCode, vectors, textures);
 
             var names = pass.m_NameIndices.ToDictionary(pair => pair.Key, pair => pair.Value);
             var nextIndex = names.Values.Max() + 1;
@@ -115,7 +100,7 @@ internal static class PackHairShader
             pass.progFragment.m_SubPrograms.Clear();
             pass.progFragment.m_SubPrograms.Add(pixel);
             SetupPixelBindings(pixel.m_Parameters, names, vectorType, cabinet.VersionNumber, vectors, textures);
-            ValidatePixelSamplerBindings(GetProgram(blob, 1), pixel.m_Parameters, names, textures);
+            ValidatePixelSamplerBindings(ShaderProgramTable.Read(blob, 1), pixel.m_Parameters, names, textures);
 
             SetOverlayState(pass, skin || bake);
             if (bake)
@@ -140,43 +125,17 @@ internal static class PackHairShader
             parsed.m_Dependencies.Clear();
             shader.m_Dependencies.Clear();
             cabinet.References.Clear();
-            shader.pathID = ShaderPathId;
-            shader.file = cabinet;
             shader.compressedBlob = LZ4Codec.EncodeHC(blob, 0, blob.Length);
             shader.offsets[0] = 0;
             shader.compressedLengths[0] = (uint)shader.compressedBlob.Length;
             shader.decompressedLengths[0] = (uint)blob.Length;
 
-            var bundle = new AssetBundle(cabinet)
-            {
-                pathID = 1,
-                m_Name = bundleName,
-                m_AssetBundleName = bundleName,
-                m_RuntimeCompatibility = source.Bundle.m_RuntimeCompatibility,
-                m_Dependencies = new List<string>(),
-                m_PreloadTable = new List<PPtr<Object>> { new PPtr<Object>(shader) },
-                m_MainAsset = new AssetInfo(cabinet) { asset = new PPtr<Object>((Component)null) },
-                m_Container = new List<KeyValuePair<string, AssetInfo>>
-                {
-                    new KeyValuePair<string, AssetInfo>(address,
-                        new AssetInfo(cabinet) { asset = new PPtr<Object>(shader), preloadIndex = 0, preloadSize = 1 })
-                }
-            };
-            cabinet.Components.Add(shader);
-            cabinet.Types.RemoveAll(type => type.typeId != (int)UnityClassID.Shader && type.typeId != (int)UnityClassID.AssetBundle);
-            if (cabinet.Types.Count != 2 || cabinet.Components.Count != 2 || cabinet.Bundle != bundle)
-                throw new InvalidDataException("Unexpected components in the hair shader bundle.");
-
-            using (var bytes = new MemoryStream())
-            {
-                cabinet.WriteTo(bytes);
-                PackSkinShader.WriteUnityFs(output, original.ExtendedSignature, bytes.ToArray());
-            }
+            ShaderBundleWriter.Write(original, standalone, shader, bundleName, address, output);
         }
 
         using (var check = new UnityParser(output))
         {
-            Shader packed = check.Cabinet.LoadComponent(ShaderPathId);
+            Shader packed = check.Cabinet.LoadComponent(ShaderBundleWriter.ShaderPathId);
             var pass = packed.m_ParsedForm.m_SubShaders.Single().m_Passes.Single();
             if (check.Cabinet.Bundle.m_Container.Single().Key != address ||
                 !vectors.Concat(textures).SequenceEqual(packed.m_ParsedForm.m_PropInfo.m_Props.Select(p => p.m_Name)) ||
@@ -188,10 +147,21 @@ internal static class PackHairShader
             var readback = LZ4Codec.Decode(packed.compressedBlob, (int)packed.offsets[0],
                 (int)packed.compressedLengths[0], (int)packed.decompressedLengths[0]);
             var names = pass.m_NameIndices.ToDictionary(pair => pair.Key, pair => pair.Value);
-            ValidatePixelSamplerBindings(GetProgram(readback, 1),
+            ValidatePixelSamplerBindings(ShaderProgramTable.Read(readback, 1),
                 pass.progFragment.m_SubPrograms.Single().m_Parameters, names, textures);
         }
         Console.WriteLine("Verified " + Path.GetFullPath(output));
+    }
+
+    internal static string ReadProjectionSource(string hlslPath, bool skin, bool bake)
+    {
+        var source = File.ReadAllText(hlslPath);
+        var folder = Path.GetDirectoryName(hlslPath);
+        if (skin || bake)
+            source = source.Replace("#include \"BustPatternWarp.hlsl\"", File.ReadAllText(Path.Combine(folder, "BustPatternWarp.hlsl")));
+        if (skin)
+            source = source.Replace("#include \"SkinJuiceCoverage.hlsl\"", File.ReadAllText(Path.Combine(folder, "SkinJuiceCoverage.hlsl")));
+        return source;
     }
 
     private static void ValidateSurfaceChannels(SerializedSubProgram vertex, byte[] code)
@@ -248,7 +218,7 @@ internal static class PackHairShader
         shader.m_PropInfo.m_Props = properties;
     }
 
-    private static SerializedProperty BuildProperty(SerializedProperty template, string name, float[] values)
+    internal static SerializedProperty BuildProperty(SerializedProperty template, string name, float[] values)
     {
         return new SerializedProperty
         {
@@ -262,7 +232,7 @@ internal static class PackHairShader
         };
     }
 
-    private static void SetupPixelBindings(SerializedProgramParameters parameters, Dictionary<string, int> names,
+    internal static void SetupPixelBindings(SerializedProgramParameters parameters, Dictionary<string, int> names,
         sbyte vectorType, uint version, string[] vectors, string[] textures)
     {
         parameters.m_VectorParams.Clear();
@@ -312,7 +282,7 @@ internal static class PackHairShader
         }
     }
 
-    private static void SetOverlayState(SerializedPass pass, bool skin)
+    internal static void SetOverlayState(SerializedPass pass, bool skin)
     {
         // Preserve the template's literal-value markers and its double-sided LessEqual test.
         var state = pass.m_State;
@@ -331,61 +301,29 @@ internal static class PackHairShader
         state.rtBlend0.colMask.val = 14; // Preserve destination alpha.
     }
 
-    private static byte[] GetProgram(byte[] blob, int index)
-    {
-        var offset = BitConverter.ToInt32(blob, 4 + index * 8);
-        var length = BitConverter.ToInt32(blob, 8 + index * 8);
-        if (length < 40 || offset < 0 || offset > blob.Length - length)
-            throw new InvalidDataException("Invalid serialization template program.");
-        var result = new byte[length];
-        Buffer.BlockCopy(blob, offset, result, 0, length);
-        return result;
-    }
-
     private static byte[] WritePrograms(byte[] vertexTemplate, byte[] pixelTemplate, byte[] vertexCode, byte[] pixelCode,
         string[] vectors, string[] textures)
     {
-        var vertexCodeOffset = 54;
-        if (Encoding.ASCII.GetString(vertexTemplate, vertexCodeOffset, 4) != "DXBC" ||
-            BitConverter.ToInt32(vertexTemplate, 4) != 15 || BitConverter.ToInt32(pixelTemplate, 4) != 17)
-            throw new InvalidDataException("Unexpected Direct3D 11 serialization template headers.");
-        int vertexBindings = (vertexCodeOffset + BitConverter.ToInt32(vertexTemplate, vertexCodeOffset + 24) + 3) & ~3;
+        var vertexProgram = new PackedD3D11Program(vertexTemplate);
+        var pixelProgram = new PackedD3D11Program(pixelTemplate);
+        if (vertexProgram.Type != PackedD3D11Program.VertexSm40 || pixelProgram.Type != PackedD3D11Program.PixelSm40)
+            throw new InvalidDataException("Unexpected Direct3D 11 serialization template program type.");
         using (var vertex = new MemoryStream())
         using (var pixel = new MemoryStream())
-        using (var output = new MemoryStream())
         using (var vertexWriter = new BinaryWriter(vertex))
         using (var pixelWriter = new BinaryWriter(pixel))
-        using (var outputWriter = new BinaryWriter(output))
         {
-            WriteProgramHeader(vertexWriter, vertexTemplate, vertexCode, 0, 2);
-            vertexWriter.Write(vertexTemplate, vertexBindings, vertexTemplate.Length - vertexBindings);
+            vertexProgram.WriteBytecode(vertexWriter, vertexCode, 0, 2, keepKeywords: false);
+            var bindings = vertexProgram.BindingsOffset;
+            vertexWriter.Write(vertexTemplate, bindings, vertexTemplate.Length - bindings);
 
-            WriteProgramHeader(pixelWriter, pixelTemplate, pixelCode, (byte)textures.Length, 1);
+            pixelProgram.WriteBytecode(pixelWriter, pixelCode, (byte)textures.Length, 1, keepKeywords: false);
             WritePixelBindings(pixelWriter, vectors, textures);
-
-            const int DirectorySize = 20;
-            outputWriter.Write(2);
-            outputWriter.Write(DirectorySize);
-            outputWriter.Write((int)vertex.Length);
-            outputWriter.Write(DirectorySize + (int)vertex.Length);
-            outputWriter.Write((int)pixel.Length);
-            outputWriter.Write(vertex.ToArray());
-            outputWriter.Write(pixel.ToArray());
-            return output.ToArray();
+            return ShaderProgramTable.Write(new[] { vertex.ToArray(), pixel.ToArray() });
         }
     }
 
-    private static void WriteProgramHeader(BinaryWriter writer, byte[] template, byte[] code, byte textures, byte buffers)
-    {
-        writer.Write(template, 0, 24);
-        writer.Write(0); // No keyword variants.
-        writer.Write(code.Length + 6);
-        writer.Write(new[] { (byte)1, textures, buffers, textures, (byte)0, (byte)0 });
-        writer.Write(code);
-        Align(writer);
-    }
-
-    private static void WritePixelBindings(BinaryWriter writer, string[] vectors, string[] textures)
+    internal static void WritePixelBindings(BinaryWriter writer, string[] vectors, string[] textures)
     {
         writer.Write(0); // Mesh channel mask.
         writer.Write(0); // Mesh channel bindings.
@@ -408,31 +346,25 @@ internal static class PackHairShader
         WriteBinding(writer, "$Globals", 1, 0, 0, 0);
     }
 
-    private static void ValidatePixelSamplerBindings(byte[] program, SerializedProgramParameters parameters,
+    internal static void ValidatePixelSamplerBindings(byte[] program, SerializedProgramParameters parameters,
         Dictionary<string, int> names, string[] textures)
     {
-        int codeOffset = -1;
-        for (int i = 0; i <= Math.Min(256, program.Length - 32); i++)
-            if (Encoding.ASCII.GetString(program, i, 4) == "DXBC") { codeOffset = i; break; }
-        if (codeOffset < 0) throw new InvalidDataException("Pixel program bytecode is missing.");
-        int codeLength = BitConverter.ToInt32(program, codeOffset + 24);
-        if (codeLength < 32 || codeOffset > program.Length - codeLength)
-            throw new InvalidDataException("Pixel program bytecode length is invalid.");
+        var header = new PackedD3D11Program(program);
         using (var stream = new MemoryStream(program, false))
         using (var reader = new BinaryReader(stream))
         {
-            stream.Position = (codeOffset + codeLength + 3) & ~3;
+            stream.Position = header.BindingsOffset;
             if (reader.ReadInt32() != 0 || reader.ReadInt32() != 0)
                 throw new InvalidDataException("Unexpected pixel mesh-channel bindings.");
             int groups = reader.ReadInt32();
             if (groups < 0 || groups > 16) throw new InvalidDataException("Invalid pixel buffer count.");
             for (int group = 0; group < groups; group++)
             {
-                ReadBindingName(reader); reader.ReadInt32(); int count = reader.ReadInt32();
+                PackedD3D11Program.ReadName(reader); reader.ReadInt32(); int count = reader.ReadInt32();
                 if (count < 0 || count > 256) throw new InvalidDataException("Invalid pixel parameter count.");
                 for (int entry = 0; entry < count; entry++)
                 {
-                    ReadBindingName(reader);
+                    PackedD3D11Program.ReadName(reader);
                     for (int field = 0; field < 6; field++) reader.ReadInt32();
                 }
             }
@@ -441,7 +373,7 @@ internal static class PackHairShader
             var found = new HashSet<string>(StringComparer.Ordinal);
             for (int entry = 0; entry < textures.Length + 1; entry++)
             {
-                string name = ReadBindingName(reader);
+                string name = PackedD3D11Program.ReadName(reader);
                 int kind = reader.ReadInt32(), slot = reader.ReadInt32(), encoded = reader.ReadInt32();
                 if (!found.Add(name)) throw new InvalidDataException("Duplicate pixel resource binding.");
                 if (name == "$Globals")
@@ -461,17 +393,6 @@ internal static class PackHairShader
             if (stream.Position != stream.Length)
                 throw new InvalidDataException("Unexpected trailing raw pixel binding data.");
         }
-    }
-
-    private static string ReadBindingName(BinaryReader reader)
-    {
-        int count = reader.ReadInt32();
-        if (count < 0 || count > 16384 || count > reader.BaseStream.Length - reader.BaseStream.Position)
-            throw new InvalidDataException("Invalid raw binding name length.");
-        var bytes = reader.ReadBytes(count);
-        if (bytes.Length != count) throw new EndOfStreamException();
-        reader.BaseStream.Position = (reader.BaseStream.Position + 3) & ~3;
-        return Encoding.ASCII.GetString(bytes);
     }
 
     private static void WriteBufferHeader(BinaryWriter writer, string name, int length, int parameters)

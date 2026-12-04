@@ -24,12 +24,13 @@ New-Item -ItemType Directory -Path $build, (Split-Path -Parent ([IO.Path]::GetFu
 $pack = Join-Path $build 'PackHairShader.exe'
 $refs = 'SB3Utility.dll', 'LZ4.dll', 'plugins\UnityBase.dll', 'plugins\SB3UtilityPP.dll' |
     ForEach-Object { '/reference:' + (Resolve-Path -LiteralPath (Join-Path $Sb3UtilityPath $_)).Path }
-$sources = 'Dxbc.cs', 'PackSkinShader.cs', 'PackHairShader.cs' | ForEach-Object { Join-Path $tools $_ }
+$sources = 'Dxbc.cs', 'ShaderBundleWriter.cs', 'PackedShaderPrograms.cs', 'PackHairShader.cs' |
+    ForEach-Object { Join-Path $tools $_ }
 & $compiler /nologo /platform:x64 /optimize+ /main:PackHairShader "/out:$pack" @refs @sources
 if ($LASTEXITCODE -ne 0) { throw 'Could not compile the hair shader packing tool.' }
 $options = @()
-if ($Skin) { $options += '--skin' }
 if ($BustBake) { $options += '--bust-bake' }
+elseif ($Skin) { $options += '--skin' }
 & $pack $Sb3UtilityPath $gameBundle (Join-Path $tools ($variant + 'JuiceProjection.hlsl')) $OutputPath @options
 if ($LASTEXITCODE -ne 0) { throw 'Could not build the hair shader AssetBundle.' }
 Get-FileHash -LiteralPath $OutputPath -Algorithm SHA256

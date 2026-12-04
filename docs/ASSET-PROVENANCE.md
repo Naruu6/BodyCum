@@ -1,6 +1,6 @@
 # Rendering resources
 
-BodyCum reads the body mask from the installed game while Studio is running. The 1.0 DLL also ships with the following resources.
+BodyCum reads the body mask from the installed game while Studio is running. The DLL also ships with the following resources.
 
 | Resource | Where it comes from |
 | --- | --- |
@@ -9,6 +9,8 @@ BodyCum reads the body mask from the installed game while Studio is running. The
 | `CustomJuiceColor.Hair.bundle` | BodyCum projection HLSL packaged with the Unity 5.6 shader serialization template |
 | `CustomJuiceColor.Skin.bundle` | BodyCum skin projection HLSL packaged with the Unity 5.6 shader serialization template |
 | `CustomJuiceColor.BustBake.bundle` | BodyCum pattern remapping HLSL packaged with the Unity 5.6 shader serialization template |
+| `CustomJuiceColor.XukmiTess.bundle` | The vertex, hull, and domain programs shared by [xukmi's Skin Plus Tess and Skin Plus Tess Reflect](https://github.com/xukmi/KKShadersPlus), packaged from Vanilla Plus 1.7.2 with BodyCum's skin overlay pixel program. The MIT license is included with the DLL. |
+| `KKShadersPlus-LICENSE.txt` | [MIT license for xukmi's KKShadersPlus](https://github.com/xukmi/KKShadersPlus/blob/main/LICENSE) |
 | `HairDirectionRegions.png` | BodyCum lookup image for two rotated regions of the body mask |
 
 The game and KKUTS shader data carry their own terms. Redistribution permission for the modified bundles has yet to be verified.

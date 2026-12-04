@@ -5,6 +5,7 @@ param(
     [string]$OutputDirectory = (Join-Path $PSScriptRoot 'bin'),
     [string]$Sb3UtilityPath,
     [string]$KkutsZip,
+    [string]$XukmiZip,
     [switch]$RebuildShaders
 )
 
@@ -20,7 +21,8 @@ $tessBundle = Join-Path $resources 'CustomJuiceColor.KKUTS_Tess.bundle'
 $accessoryBundle = Join-Path $resources 'CustomJuiceColor.Hair.bundle'
 $surfaceBundle = Join-Path $resources 'CustomJuiceColor.Skin.bundle'
 $bakeBundle = Join-Path $resources 'CustomJuiceColor.BustBake.bundle'
-$bundles = $skinBundle, $tessBundle, $accessoryBundle, $surfaceBundle, $bakeBundle
+$xukmiBundle = Join-Path $resources 'CustomJuiceColor.XukmiTess.bundle'
+$bundles = $skinBundle, $tessBundle, $accessoryBundle, $surfaceBundle, $bakeBundle, $xukmiBundle
 
 if (!$CompilerPath) {
     $null = Get-Command dotnet -ErrorAction Stop
@@ -49,6 +51,10 @@ if ($RebuildShaders -or !(Test-Path -LiteralPath $bakeBundle -PathType Leaf)) {
     & (Join-Path $PSScriptRoot 'Build-HairJuiceShader.ps1') -GamePath $GamePath -Sb3UtilityPath $Sb3UtilityPath -OutputPath $bakeBundle -BustBake
 }
 
+if ($RebuildShaders -or !(Test-Path -LiteralPath $xukmiBundle -PathType Leaf)) {
+    & (Join-Path $PSScriptRoot 'Build-XukmiTessShader.ps1') -GamePath $GamePath -Sb3UtilityPath $Sb3UtilityPath -OutputPath $xukmiBundle -XukmiZip $XukmiZip
+}
+
 function Find-InstalledAssembly([string]$Name, [string]$RelativePath) {
     $preferred = Join-Path $plugins $RelativePath
     if (Test-Path -LiteralPath $preferred -PathType Leaf) { return $preferred }
@@ -69,7 +75,7 @@ $output = New-Item -ItemType Directory -Path $OutputDirectory -Force
 $dll = Join-Path $output.FullName 'BodyCum.dll'
 $arguments = @('/noconfig', '/nologo', '/nostdlib+', '/target:library', '/optimize+', "/out:$dll")
 $arguments += $references | ForEach-Object { '/reference:' + (Resolve-Path -LiteralPath $_).Path }
-$arguments += ($bundles + (Join-Path $resources 'HairDirectionRegions.png')) | ForEach-Object {
+$arguments += ($bundles + (Join-Path $resources 'HairDirectionRegions.png') + (Join-Path $resources 'KKShadersPlus-LICENSE.txt')) | ForEach-Object {
     $path = (Resolve-Path -LiteralPath $_).Path
     '/resource:' + $path + ',BodyCum.Resources.' + [IO.Path]::GetFileName($path)
 }

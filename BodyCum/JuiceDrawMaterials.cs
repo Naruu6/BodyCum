@@ -22,10 +22,12 @@ namespace BodyCum
                 _layers.Add(renderer, layer);
             }
             layer.LastFrame = frame;
-            if (!layer.Materials.TryGetValue(index, out var material))
+            if (!layer.Materials.TryGetValue(index, out var material) || !material || material.shader != shader)
             {
+                if (material)
+                    UnityEngine.Object.Destroy(material);
                 material = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
-                layer.Materials.Add(index, material);
+                layer.Materials[index] = material;
             }
             return material;
         }

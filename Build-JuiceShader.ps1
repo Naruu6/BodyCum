@@ -33,7 +33,9 @@ $patchTools = @((Join-Path $tools 'Dxbc.cs'), (Join-Path $tools 'AbdomenJuiceMas
 $refs = 'SB3Utility.dll', 'LZ4.dll', 'plugins\UnityBase.dll', 'plugins\SB3UtilityPP.dll' |
     ForEach-Object { '/reference:' + (Resolve-Path -LiteralPath (Join-Path $Sb3UtilityPath $_)).Path }
 
-Invoke-Checked $compiler (@('/nologo', '/platform:x64', '/optimize+', "/out:$pack", (Join-Path $tools 'PackSkinShader.cs')) + $refs)
+$packSources = 'ShaderBundleWriter.cs', 'PackedShaderPrograms.cs', 'PackSkinShader.cs' |
+    ForEach-Object { Join-Path $tools $_ }
+Invoke-Checked $compiler (@('/nologo', '/platform:x64', '/optimize+', "/out:$pack") + $packSources + $refs)
 Invoke-Checked $compiler (@('/nologo', '/platform:x64', '/optimize+', "/out:$patch",
     (Join-Path $tools 'PatchJuiceShader.cs')) + $patchTools)
 Invoke-Checked $pack @($Sb3UtilityPath, $gameBundle, $original, '--extract')

@@ -1,5 +1,5 @@
 {
-  "dllSha256": "3238F3A9B8946B079CE5EEAD867B6C8E8EC122540CEF027952AA97E6E777E8D6",
+  "dllSha256": "71B89CFE11CABEE8E6A709233A9923B7B3491B486F908B241AF17721C19BE612",
   "resources": [
     {
       "name": "CustomJuiceColor.bundle",
@@ -23,13 +23,23 @@
     },
     {
       "name": "CustomJuiceColor.Skin.bundle",
-      "bytes": 13726,
-      "sha256": "510B78EC69461D2F2DE2BD37FE5619F5967ADD8EFDE5F7E19CAD7276761E9CBF"
+      "bytes": 13939,
+      "sha256": "71AA443D69D4D9D0A96880E5073F1963AD2CBB4A82F0F1FC753E375502DAAF28"
     },
     {
       "name": "HairDirectionRegions.png",
       "bytes": 9570,
       "sha256": "3BD41E933D235ADE8A3F0C402CDE499B673E01322DBA898D4D432E4D5EDF6539"
+    },
+    {
+      "name": "CustomJuiceColor.XukmiTess.bundle",
+      "bytes": 19902,
+      "sha256": "BE4AA7BE6411EAAB901D976667B82E39BFFD6B5009E02F03B7777BD7F9597F45"
+    },
+    {
+      "name": "KKShadersPlus-LICENSE.txt",
+      "bytes": 1062,
+      "sha256": "F5C6F1FDAC3DD82F26D5A32993C584A5C9404F4A4CFE9F43A2DCE5DE2BCE098A"
     }
   ]
 }

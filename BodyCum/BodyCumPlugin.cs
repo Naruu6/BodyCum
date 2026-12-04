@@ -19,7 +19,7 @@ namespace BodyCum
     internal sealed class BodyCumPlugin : BaseUnityPlugin
     {
         internal const string GUID = "koikatsu.bodycum";
-        internal const string Version = "1.0.0";
+        internal const string Version = "1.0.1";
         private const string SkinEffectsGuid = "Marco.SkinEffects";
         private const string LegacyConfigSection = "Custom Juice Color";
         private static readonly HashSet<OCIChar> DisabledCharacters = new HashSet<OCIChar>();

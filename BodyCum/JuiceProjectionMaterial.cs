@@ -4,7 +4,7 @@ using UnityEngine.Rendering;
 
 namespace BodyCum
 {
-    // Packed into _HairJuiceParams.z. Match the flag values in HairJuiceProjection.hlsl.
+    // Packed into _HairJuiceParams.z. Keep the shader flag values in sync.
     [Flags]
     internal enum ProjectionFlags
     {
@@ -13,7 +13,8 @@ namespace BodyCum
         FrozenCoordinates = 1 << 1,
         HairSurface = 1 << 2,
         CorrectPatternDirection = 1 << 3,
-        AdaptiveProjection = 1 << 4
+        AdaptiveProjection = 1 << 4,
+        XukmiSkinCutout = 1 << 5
     }
 
     internal struct BodyPattern
@@ -82,6 +83,14 @@ namespace BodyCum
             }
             else
                 material.SetVector(AlphaParameters, alphaTexture ? new Vector4(1f, 0f, 0f, 0f) : Vector4.zero);
+        }
+
+        internal static void SetXukmiSkinSource(Material material, Material source, Vector4 color, float density)
+        {
+            CopyTexture(material, AlphaTexture, source, "_AlphaMask");
+            material.SetVector(JuiceColor, color);
+            material.SetVector(JuiceParameters, new Vector4(0f, density, (float)ProjectionFlags.XukmiSkinCutout, 0f));
+            material.SetVector(AlphaParameters, new Vector4(source.GetFloat("_alpha_a"), source.GetFloat("_alpha_b"), 0f, 0f));
         }
 
         private static Texture CopyTexture(Material destination, string target, Material source, string property)

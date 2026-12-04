@@ -14,6 +14,7 @@ namespace BodyCum
         private static readonly int InnerBustGain = Shader.PropertyToID("_InnerBustGain");
         private readonly CustomJuiceColor _colors;
         private readonly ManualLogSource _log;
+        private readonly XukmiTessProjection _xukmi;
         private readonly JuiceDrawMaterials _materials = new JuiceDrawMaterials();
         private Shader _skinShader;
         private bool _attemptedSkinShader;
@@ -22,6 +23,7 @@ namespace BodyCum
         {
             _colors = colors;
             _log = log;
+            _xukmi = new XukmiTessProjection(log);
         }
 
         internal void Trim(int frame) => _materials.Trim(frame);
@@ -44,16 +46,27 @@ namespace BodyCum
                 var mesh = SlotRenderers.GetMesh(renderer);
                 if (!mesh || layer.Index >= mesh.subMeshCount)
                     continue;
-                var material = _materials.Get(_skinShader, renderer, layer.Index, frame);
+                var tess = _xukmi.For(layer.Source);
+                var material = _materials.Get(tess ? tess : _skinShader, renderer, layer.Index, frame);
                 material.SetVector(ProjectionX, layer.BodyTiers);
                 material.SetVector(ProjectionY, layer.FaceAndBelly);
                 material.SetVector(InnerBustGain, new Vector4(layer.InnerBustGain.x, layer.InnerBustGain.y, 0f, 0f));
                 SetSkinTexture(material, PatternTexture, layer.Pattern, layer.PatternTransform);
                 SetSkinTexture(material, SkinMaskTexture, layer.Mask, layer.MaskTransform);
-                SetSource(material, layer.Source, layer.Color, 0, layer.Density);
-                // Opaque materials can store alpha data without using it for visibility.
-                if (layer.Source.GetTag("RenderType", false, "") == "Opaque" && layer.Source.renderQueue < (int)RenderQueue.AlphaTest)
-                    material.SetVector(JuiceParameters, new Vector4(0f, layer.Density, 0f, 0f));
+                if (XukmiTessProjection.IsSkinPlus(layer.Source))
+                {
+                    SetXukmiSkinSource(material, layer.Source, layer.Color, layer.Density);
+                    if (tess)
+                        XukmiTessProjection.BindGeometry(material, layer.Source);
+                }
+                else
+                {
+                    SetSource(material, layer.Source, layer.Color, 0, layer.Density);
+                    // Opaque materials can store alpha data without using it for visibility.
+                    if (layer.Source.GetTag("RenderType", false, "") == "Opaque" &&
+                        layer.Source.renderQueue < (int)RenderQueue.AlphaTest)
+                        material.SetVector(JuiceParameters, new Vector4(0f, layer.Density, 0f, 0f));
+                }
 
                 buffer = buffer ?? buffers.Create(camera);
                 buffer.DrawRenderer(renderer, material, layer.Index, 0);

@@ -2,13 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Security.Cryptography;
 using System.Text;
 using LZ4;
 using UnityPlugin;
-using Object = UnityPlugin.Object;
 
 // Reads the local Unity 5.6 shader and writes a standalone AssetBundle containing the
 // same passes. The optional replacement blob is produced by the DXBC build tool.
@@ -17,7 +15,6 @@ internal static class PackSkinShader
     private const string JuiceVector = "_SkinEffectsJuiceColor";
     private const string DensityVector = "_SkinEffectsJuiceDensity";
     private const string BustWarpVector = "_BodyCumBustWarp";
-    private const long ShaderPathId = 2L;
     private const long LocalFallbackPathId = 3L;
     private const uint Direct3D11 = 4;
 
@@ -71,18 +68,7 @@ internal static class PackSkinShader
             Console.Error.WriteLine("Usage: PackSkinShader.exe <SB3Utility folder> <source bundle> <output> [--extract|--copy|<patched blob>] [main_skin|KKUTS|KKUTS_Tess]");
             return 2;
         }
-        var folders = new[] { Path.GetFullPath(args[0]), Path.Combine(Path.GetFullPath(args[0]), "plugins") };
-        AppDomain.CurrentDomain.AssemblyResolve += (sender, request) =>
-        {
-            var fileName = new AssemblyName(request.Name).Name + ".dll";
-            foreach (var directory in folders)
-            {
-                var file = Path.Combine(directory, fileName);
-                if (File.Exists(file))
-                    return Assembly.LoadFrom(file);
-            }
-            return null;
-        };
+        Sb3UtilityLoader.Register(args[0]);
         try
         {
             var spec = FindSource(args.Length == 5 ? args[4] : "main_skin");
@@ -119,47 +105,11 @@ internal static class PackSkinShader
             var originalBlob = ReadStockBlob(shader, spec);
             var fallback = MoveFallback(source, cabinet, shader, spec.HasLocalFallback);
 
-            shader.pathID = ShaderPathId;
-            shader.file = cabinet;
             shader.m_ParsedForm.m_Name = spec.CustomName;
             if (patchedBlob != null)
                 ApplyShaderPatch(shader, originalBlob, File.ReadAllBytes(patchedBlob), spec);
 
-            var preload = new List<PPtr<Object>> { new PPtr<Object>(shader) };
-            if (fallback != null)
-                preload.Insert(0, new PPtr<Object>(fallback));
-
-            var bundle = new AssetBundle(cabinet)
-            {
-                pathID = 1,
-                m_Name = spec.BundleName,
-                m_AssetBundleName = spec.BundleName,
-                m_RuntimeCompatibility = source.Bundle.m_RuntimeCompatibility,
-                m_Dependencies = new List<string>(),
-                m_PreloadTable = preload,
-                m_MainAsset = new AssetInfo(cabinet) { asset = new PPtr<Object>((Component)null) },
-                m_Container = new List<KeyValuePair<string, AssetInfo>>
-                {
-                    new KeyValuePair<string, AssetInfo>(spec.AssetAddress, new AssetInfo(cabinet)
-                    {
-                        asset = new PPtr<Object>(shader),
-                        preloadIndex = 0,
-                        preloadSize = preload.Count
-                    })
-                }
-            };
-            cabinet.Components.Add(shader);
-            if (fallback != null)
-                cabinet.Components.Add(fallback);
-            cabinet.Types.RemoveAll(type => type.typeId != (int)UnityClassID.Shader && type.typeId != (int)UnityClassID.AssetBundle);
-            if (cabinet.Types.Count != 2 || cabinet.Components.Count != preload.Count + 1 || cabinet.Bundle != bundle)
-                throw new InvalidDataException("Unexpected components in the shader bundle.");
-
-            using (var buffer = new MemoryStream())
-            {
-                cabinet.WriteTo(buffer);
-                WriteUnityFs(output, original.ExtendedSignature, buffer.ToArray());
-            }
+            ShaderBundleWriter.Write(original, standalone, shader, spec.BundleName, spec.AssetAddress, output, fallback);
             VerifyBundle(output, shader.compressedBlob, patchedBlob != null, spec, fallback);
         }
     }
@@ -297,45 +247,23 @@ internal static class PackSkinShader
 
     private static HashSet<int> ReadModifiedPrograms(byte[] original, byte[] patched)
     {
-        var count = ReadProgramCount(original);
-        if (ReadProgramCount(patched) != count)
+        var count = ShaderProgramTable.Count(original);
+        if (ShaderProgramTable.Count(patched) != count)
             throw new InvalidDataException("The patched blob has a different shader program count.");
         var changed = new HashSet<int>();
         for (var index = 0; index < count; index++)
         {
-            var before = ReadProgram(original, index);
-            var after = ReadProgram(patched, index);
+            var before = ShaderProgramTable.Slice(original, index);
+            var after = ShaderProgramTable.Slice(patched, index);
             if (!before.SequenceEqual(after))
                 changed.Add(index);
         }
         return changed;
     }
 
-    private static int ReadProgramCount(byte[] blob)
-    {
-        if (blob.Length < 12)
-            throw new InvalidDataException("Missing shader program directory.");
-        var count = BitConverter.ToInt32(blob, 0);
-        if (count < 1 || count > (blob.Length - 4) / 8)
-            throw new InvalidDataException("Invalid shader program count.");
-        return count;
-    }
-
-    private static ArraySegment<byte> ReadProgram(byte[] blob, int index)
-    {
-        var count = ReadProgramCount(blob);
-        if (index < 0 || index >= count)
-            throw new InvalidDataException("Invalid shader program index.");
-        var offset = BitConverter.ToInt32(blob, 4 + index * 8);
-        var length = BitConverter.ToInt32(blob, 8 + index * 8);
-        if (offset < 4 + count * 8 || length < 1 || offset > blob.Length - length)
-            throw new InvalidDataException("Invalid shader program range.");
-        return new ArraySegment<byte>(blob, offset, length);
-    }
-
     private static void VerifyVectorParameter(byte[] blob, int index, int offset, string property)
     {
-        var program = ReadProgram(blob, index);
+        var program = ShaderProgramTable.Slice(blob, index);
         var paddedNameLength = (property.Length + 3) & ~3;
         var start = program.Offset;
         var end = start + program.Count - paddedNameLength - 28;
@@ -351,53 +279,16 @@ internal static class PackSkinShader
         throw new InvalidDataException("Missing compiled parameter " + property + " for shader program " + index + ".");
     }
 
-    internal static void WriteUnityFs(string path, byte[] signature, byte[] serialized)
-    {
-        byte[] hash;
-        using (var sha256 = SHA256.Create())
-            hash = sha256.ComputeHash(serialized);
-        var cabinetName = Encoding.ASCII.GetBytes("CAB-" + BitConverter.ToString(hash, 0, 16).Replace("-", "").ToLowerInvariant() + "\0");
-        var data = LZ4Codec.EncodeHC(serialized, 0, serialized.Length);
-        byte[] directory;
-        using (var info = new MemoryStream())
-        using (var writer = new BinaryWriter(info))
-        {
-            writer.Write(new byte[16]);
-            WriteUInt32(writer, 1);
-            WriteUInt32(writer, (uint)serialized.Length);
-            WriteUInt32(writer, (uint)data.Length);
-            writer.Write((byte)0);
-            writer.Write((byte)3);
-            WriteUInt32(writer, 1);
-            WriteUInt64(writer, 0);
-            WriteUInt64(writer, (ulong)serialized.Length);
-            WriteUInt32(writer, 4);
-            writer.Write(cabinetName);
-            directory = info.ToArray();
-        }
-        var compressedDirectory = LZ4Codec.EncodeHC(directory, 0, directory.Length);
-        using (var writer = new BinaryWriter(File.Create(path)))
-        {
-            writer.Write(signature, 0, 26);
-            WriteUInt64(writer, (ulong)(46 + compressedDirectory.Length + data.Length));
-            WriteUInt32(writer, (uint)compressedDirectory.Length);
-            WriteUInt32(writer, (uint)directory.Length);
-            WriteUInt32(writer, 0x43);
-            writer.Write(compressedDirectory);
-            writer.Write(data);
-        }
-    }
-
     private static void VerifyBundle(string path, byte[] blob, bool hasPatch, ShaderSource spec, Shader fallback)
     {
         using (var parser = new UnityParser(path))
         {
             var cabinet = parser.Cabinet;
             var address = cabinet.Bundle.m_Container.Single();
-            Shader shader = cabinet.LoadComponent(ShaderPathId);
+            Shader shader = cabinet.LoadComponent(ShaderBundleWriter.ShaderPathId);
             var expectedCount = fallback == null ? 2 : 3;
             if (cabinet.Components.Count != expectedCount || address.Key != spec.AssetAddress ||
-                address.Value.asset.m_PathID != ShaderPathId || address.Value.preloadSize != expectedCount - 1 ||
+                address.Value.asset.m_PathID != ShaderBundleWriter.ShaderPathId || address.Value.preloadSize != expectedCount - 1 ||
                 shader.m_ParsedForm.m_Name != spec.CustomName || shader.m_ParsedForm.m_PropInfo.m_Props.Any(p => p.m_Name == JuiceVector) != hasPatch ||
                 shader.m_ParsedForm.m_PropInfo.m_Props.Any(p => p.m_Name == DensityVector) != hasPatch ||
                 shader.m_ParsedForm.m_PropInfo.m_Props.Any(p => p.m_Name == BustWarpVector) != hasPatch ||
@@ -414,19 +305,5 @@ internal static class PackSkinShader
             }
         }
         Console.WriteLine("Verified " + Path.GetFullPath(path));
-    }
-
-    private static void WriteUInt32(BinaryWriter writer, uint value)
-    {
-        writer.Write((byte)(value >> 24));
-        writer.Write((byte)(value >> 16));
-        writer.Write((byte)(value >> 8));
-        writer.Write((byte)value);
-    }
-
-    private static void WriteUInt64(BinaryWriter writer, ulong value)
-    {
-        WriteUInt32(writer, (uint)(value >> 32));
-        WriteUInt32(writer, (uint)value);
     }
 }
