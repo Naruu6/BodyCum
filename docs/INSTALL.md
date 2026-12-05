@@ -5,8 +5,8 @@ BodyCum runs in Koikatsu CharaStudio on Windows with Direct3D 11. Install [BepIn
 ## Install or update
 
 1. Close CharaStudio.
-2. Get `BodyCum.dll` from the [latest release](https://github.com/Naruu6/BodyCum/releases/latest). If you're updating, back up your old DLL first.
-3. Put the DLL in `BepInEx/plugins` under your Koikatsu folder and launch CharaStudio.
+2. Download [KK_BodyCum.dll](https://github.com/Naruu6/BodyCum/releases/download/v1.0.1/KK_BodyCum.dll). If you're updating, move your old BodyCum DLL outside the plugins folder as a backup.
+3. Put `KK_BodyCum.dll` in `BepInEx/plugins` under your Koikatsu folder and launch CharaStudio.
 
 BodyCum works alongside the original [SkinEffects](https://github.com/ManlyMarco/Illusion_SkinEffects). If your copy of `KK_SkinEffects.dll` already has BodyCum's controls built in, restore the original SkinEffects DLL first.
 

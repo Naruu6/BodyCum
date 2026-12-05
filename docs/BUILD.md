@@ -4,10 +4,10 @@ Run these commands from the repository root in [PowerShell 7](https://learn.micr
 
 ## Build with the release resources
 
-Get `BodyCum.dll` from the [release](https://github.com/Naruu6/BodyCum/releases) that matches this source version. The importer checks the DLL and its embedded resources against [resource-hashes.json](../resource-hashes.json).
+Get [KK_BodyCum.dll](https://github.com/Naruu6/BodyCum/releases/download/v1.0.1/KK_BodyCum.dll) for this source version. The importer checks the DLL and its embedded resources against [resource-hashes.json](../resource-hashes.json).
 
 ```powershell
-pwsh -File .\Import-LocalResources.ps1 -PluginPath 'C:\Downloads\BodyCum.dll'
+pwsh -File .\Import-LocalResources.ps1 -PluginPath 'C:\Downloads\KK_BodyCum.dll'
 pwsh -File .\Build-BodyCum.ps1 -GamePath 'C:\Koikatsu'
 ```
 

@@ -6,21 +6,23 @@ BodyCum adds extra controls to **Status → Juices** in CharaStudio. Set the col
 
 ## Downloads
 
-| Game | Release | Plugin |
+Both editions are available in the [BodyCum release](https://github.com/Naruu6/BodyCum/releases/tag/v1.0.1).
+
+| Game | Plugin version | Download |
 | --- | --- | --- |
-| Koikatsu (KK) | [BodyCum 1.0.1](https://github.com/Naruu6/BodyCum/releases/tag/v1.0.1) | [BodyCum.dll](https://github.com/Naruu6/BodyCum/releases/download/v1.0.1/BodyCum.dll) |
-| Koikatsu Sunshine (KKS) | [KKS BodyCum 1](https://github.com/Naruu6/BodyCum/releases/tag/kks-v1.0.0) | [KKS_BodyCum.dll](https://github.com/Naruu6/BodyCum/releases/download/kks-v1.0.0/KKS_BodyCum.dll) |
+| Koikatsu (KK) | 1.0.1 | [KK_BodyCum.dll](https://github.com/Naruu6/BodyCum/releases/download/v1.0.1/KK_BodyCum.dll) |
+| Koikatsu Sunshine (KKS) | 1.0.0 | [KKS_BodyCum.dll](https://github.com/Naruu6/BodyCum/releases/download/v1.0.1/KKS_BodyCum.dll) |
 
 ## Get started on Koikatsu (KK)
 
-1. Close CharaStudio and download `BodyCum.dll` for KK.
+1. Close CharaStudio and download `KK_BodyCum.dll`.
 2. Put it in `BepInEx/plugins` under your Koikatsu folder.
 3. Open CharaStudio and select the character you want to edit.
 4. Open **Status → Juices** and use **BodyCum** to turn the effect on or off for that character.
 
 You'll need Windows, Direct3D 11, BepInEx 5, KKAPI 1.42.1 or later, and Extended Save. See the [installation guide](docs/INSTALL.md) for links and setup.
 
-For Sunshine, follow the [KKS installation guide](https://github.com/Naruu6/BodyCum/blob/kks-v1.0.0/docs/INSTALL.md).
+For Sunshine, follow the [KKS installation guide](https://github.com/Naruu6/BodyCum/blob/kks/docs/INSTALL.md).
 
 ## In Studio
 
