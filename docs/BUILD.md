@@ -2,7 +2,7 @@
 
 Use PowerShell 7, a .NET SDK with Roslyn, and a Koikatsu Sunshine installation with the [runtime dependencies](INSTALL.md).
 
-1. Download `KKS_BodyCum.dll` from the [matching KKS release](https://github.com/Naruu6/BodyCum/releases/tag/kks-v1.0.0).
+1. Download [KKS_BodyCum.dll](https://github.com/Naruu6/BodyCum/releases/download/v1.0.1/KKS_BodyCum.dll) for this source version.
 2. Import the DLL's rendering resources and build from the repository root.
 
 ```powershell
