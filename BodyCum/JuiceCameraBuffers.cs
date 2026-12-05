@@ -6,9 +6,11 @@ namespace BodyCum
 {
     internal sealed class JuiceCameraBuffers
     {
-        private const CameraEvent DrawEvent = CameraEvent.AfterForwardAlpha;
+        private readonly CameraEvent _drawEvent;
         private readonly Dictionary<Camera, CommandBuffer> _buffers = new Dictionary<Camera, CommandBuffer>();
         private readonly List<Camera> _expiredCameras = new List<Camera>();
+
+        internal JuiceCameraBuffers(CameraEvent drawEvent = CameraEvent.AfterForwardAlpha) => _drawEvent = drawEvent;
 
         internal CommandBuffer Begin(Camera camera)
         {
@@ -21,14 +23,14 @@ namespace BodyCum
         {
             var buffer = new CommandBuffer { name = "SkinEffects Juices Projection" };
             _buffers.Add(camera, buffer);
-            camera.AddCommandBuffer(DrawEvent, buffer);
+            camera.AddCommandBuffer(_drawEvent, buffer);
             return buffer;
         }
 
         internal void Remove(Camera camera, CommandBuffer buffer)
         {
             if (camera)
-                camera.RemoveCommandBuffer(DrawEvent, buffer);
+                camera.RemoveCommandBuffer(_drawEvent, buffer);
             buffer.Release();
             _buffers.Remove(camera);
         }
@@ -54,7 +56,7 @@ namespace BodyCum
             foreach (var entry in _buffers)
             {
                 if (entry.Key)
-                    entry.Key.RemoveCommandBuffer(DrawEvent, entry.Value);
+                    entry.Key.RemoveCommandBuffer(_drawEvent, entry.Value);
                 entry.Value.Release();
             }
             _buffers.Clear();

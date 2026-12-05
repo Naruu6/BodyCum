@@ -55,7 +55,7 @@ internal static class PackSkinShader
                     "0A82D780DC31ECF03DB9FD3405C45539913D51A4421CADD2F9B3CF4FE9E6470B", 17, true);
             case "KKUTS_Tess":
                 return new ShaderSource("KKUTS_Tess", "KKUTS_Tess", "kkuts_tess", -3596727507477231712L,
-                    "B17B73D6D196A8DAEE2CF253B43CB911AE2B2EB831D6C028B1EB13220698D7D4", 17, true);
+                    "377EE325407EBA8330BD11AAECB8566D215C5E05BE22B1C5B74D6FF5C72D0356", 17, true);
             default:
                 throw new ArgumentException("Unsupported shader: " + shader);
         }

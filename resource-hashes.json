@@ -1,5 +1,5 @@
 {
-  "dllSha256": "71B89CFE11CABEE8E6A709233A9923B7B3491B486F908B241AF17721C19BE612",
+  "dllSha256": "C03043063FD16485693EE67BFBFC67799D6B420443B65853C0049AF27D2B5609",
   "resources": [
     {
       "name": "CustomJuiceColor.bundle",
@@ -8,8 +8,8 @@
     },
     {
       "name": "CustomJuiceColor.BustBake.bundle",
-      "bytes": 11091,
-      "sha256": "26799F8B13833821CA9FE76B4EB9BD1CF4E6DE360A140128FD287DD31723F42E"
+      "bytes": 11818,
+      "sha256": "C6CE1191924623DF2508F2DA4E769AFAD105CE3FA9CD1315725C76265B9192BE"
     },
     {
       "name": "CustomJuiceColor.Hair.bundle",
@@ -17,24 +17,29 @@
       "sha256": "60EA58D1DDC1FAC5A165C2F7FB526231DDB691A0637CC91A807055612D0AB9FC"
     },
     {
+      "name": "CustomJuiceColor.KksSkin.bundle",
+      "bytes": 14235,
+      "sha256": "39A252F348AA0032EEC4A2C77B48A552316BF3E0D683A9D78DC697C57ED4729A"
+    },
+    {
       "name": "CustomJuiceColor.KKUTS_Tess.bundle",
-      "bytes": 101135,
-      "sha256": "621187832E53641CB17B4C7EAF3A9C01E6328BEA89B94DEA4726410D80CABA40"
+      "bytes": 106259,
+      "sha256": "CF5EF0AF437B2C3769CE22385929E55518F662A71CEFB5E3E36D94F1A038DD0C"
     },
     {
       "name": "CustomJuiceColor.Skin.bundle",
-      "bytes": 13939,
-      "sha256": "71AA443D69D4D9D0A96880E5073F1963AD2CBB4A82F0F1FC753E375502DAAF28"
+      "bytes": 14226,
+      "sha256": "ECFE863D29FE35D0B377DF230C0EDB097717A4BAA604711BC5745753F538AB10"
+    },
+    {
+      "name": "CustomJuiceColor.XukmiTess.bundle",
+      "bytes": 20192,
+      "sha256": "652EDE0B1BF0F1C056FCD4366180A1763EEA271C824C81421B8A1E11F1EC6F96"
     },
     {
       "name": "HairDirectionRegions.png",
       "bytes": 9570,
       "sha256": "3BD41E933D235ADE8A3F0C402CDE499B673E01322DBA898D4D432E4D5EDF6539"
-    },
-    {
-      "name": "CustomJuiceColor.XukmiTess.bundle",
-      "bytes": 19902,
-      "sha256": "BE4AA7BE6411EAAB901D976667B82E39BFFD6B5009E02F03B7777BD7F9597F45"
     },
     {
       "name": "KKShadersPlus-LICENSE.txt",

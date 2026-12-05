@@ -65,25 +65,39 @@ Texture2D _HairSourceTex : register(t0);
 Texture2D _HairAlphaTex : register(t1);
 Texture2D _HairPatternTex : register(t2);
 Texture2D _SkinMask : register(t3);
+Texture2D _BodyCumEyeMask : register(t4);
 SamplerState sampler_HairSourceTex : register(s0);
 SamplerState sampler_HairAlphaTex : register(s1);
 SamplerState sampler_HairPatternTex : register(s2);
 SamplerState sampler_SkinMask : register(s3);
+SamplerState sampler_BodyCumEyeMask : register(s4);
 
 #include "BustPatternWarp.hlsl"
 
 #include "SkinJuiceCoverage.hlsl"
 
 static const float ProjectionFlagSampleSourceAlpha = 1.0;
-static const float ProjectionFlagXukmiSkinCutout = 32.0;
+static const float ProjectionFlagSkinChannelCutout = 32.0;
+static const float ProjectionFlagEyeMaskWriter = 64.0;
 
 float4 main(SkinFragment input) : SV_Target {
+    if (_HairJuiceParams.z == ProjectionFlagEyeMaskWriter) {
+        float2 eyeUv = input.uv * _HairSourceTex_ST.xy + _HairSourceTex_ST.zw;
+        clip(_HairSourceTex.Sample(sampler_HairSourceTex, eyeUv).a - .025);
+        return 1.0;
+    }
+    if (_HairJuiceParams.x > .5) {
+        uint width, height;
+        _BodyCumEyeMask.GetDimensions(width, height);
+        float2 eyeUv = input.position.xy / float2(width, height);
+        clip(.5 - _BodyCumEyeMask.SampleLevel(sampler_BodyCumEyeMask, eyeUv, 0).r);
+    }
     // The skin pass receives either cutout mode by itself.
-    bool xukmi = _HairJuiceParams.z == ProjectionFlagXukmiSkinCutout;
+    bool channelCutout = _HairJuiceParams.z == ProjectionFlagSkinChannelCutout;
     float sourceAlpha = 1.0;
     float2 cutoutUv = input.uv * _HairAlphaTex_ST.xy + _HairAlphaTex_ST.zw;
-    if (xukmi) {
-        // SkinPlus ignores diffuse alpha. Its mask channels cut the skin only when enabled.
+    if (channelCutout) {
+        // The skin shader ignores diffuse alpha. Its mask channels cut the skin only when enabled.
         float2 channels = _HairAlphaTex.Sample(sampler_HairAlphaTex, cutoutUv).rg;
         float2 cutout = max(channels, 1.0 - _HairAlphaParams.xy);
         clip(min(cutout.x, cutout.y) - .5);
@@ -100,18 +114,22 @@ float4 main(SkinFragment input) : SV_Target {
     float coverage = SkinJuiceCoverage(input.uv);
     float bias = 24.0 * saturate(_HairJuiceParams.y) * coverage;
     float opacity = coverage * (1.0 + bias) / (1.0 + bias * coverage);
-    if (xukmi) {
+    if (channelCutout) {
         // Strengthen the pigment inside each mark with the same curve used for other surfaces.
         float remainder = 1.0 - opacity;
         float solidCoverage = 1.0 - remainder * remainder * remainder;
-        opacity = lerp(opacity, solidCoverage, smoothstep(.20, .76, coverage));
+        bool face = _HairProjectionY.x > 0.0;
+        float2 range = face ? float2(.12, .60) : float2(.20, .76);
+        opacity = lerp(opacity, solidCoverage, smoothstep(range.x, range.y, coverage));
+        // Match the reference face's midtone contrast while keeping zero coverage transparent.
+        if (face) opacity += (_HairProjectionY.x > 1.5 ? .50 : .95) * opacity * (1.0 - opacity);
     }
     opacity *= saturate(abs(_HairJuiceColor.w)) * saturate(sourceAlpha);
     clip(opacity - .001);
 
     float3 normal = normalize(input.worldNormal + float3(0.0, .0001, 0.0));
-    // Use the chosen pigment directly on SkinPlus so bright skin retains visible contrast.
-    float shade = xukmi ? 1.0 : .78 + .22 * saturate(abs(normal.y));
+    // Apply the chosen pigment directly on bright skin using native channel cutouts.
+    float shade = channelCutout ? 1.0 : .78 + .22 * saturate(abs(normal.y));
     float3 color = saturate(_HairJuiceColor.rgb * shade);
     if (_HairJuiceColor.w > 0.0)
         color = lerp(color, 1.0, .3 * smoothstep(.52, .84, coverage));

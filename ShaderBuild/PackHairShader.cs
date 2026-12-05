@@ -18,11 +18,14 @@ internal static class PackHairShader
         "_HairJuiceParams", "_HairSourceTex_ST", "_HairAlphaTex_ST", "_HairAlphaParams", "_HairPatternTex_ST"
     };
     internal static readonly string[] SkinVectors = HairVectors.Concat(new[] { "_SkinMask_ST", "_InnerBustGain" }).ToArray();
-    internal static readonly string[] SkinTextures = HairTextures.Concat(new[] { "_SkinMask" }).ToArray();
+    // The eye coverage target is set by the camera command buffer.
+    internal const string EyeMaskGlobal = "_BodyCumEyeMask";
+    internal static readonly string[] SkinTextures = HairTextures.Concat(new[] { "_SkinMask", EyeMaskGlobal }).ToArray();
 
     public static int Main(string[] args)
     {
-        bool skin = args.Length == 5 && args[4] == "--skin";
+        bool kksSkin = args.Length == 5 && args[4] == "--kks-skin";
+        bool skin = kksSkin || (args.Length == 5 && args[4] == "--skin");
         bool bake = args.Length == 5 && args[4] == "--bust-bake";
         if (args.Length != 4 && !skin && !bake)
         {
@@ -32,7 +35,7 @@ internal static class PackHairShader
         Sb3UtilityLoader.Register(args[0]);
         try
         {
-            BuildBundle(args[1], args[2], args[3], skin, bake);
+            BuildBundle(args[1], args[2], args[3], skin, bake, kksSkin);
             return 0;
         }
         catch (Exception error)
@@ -43,7 +46,7 @@ internal static class PackHairShader
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void BuildBundle(string input, string hlslPath, string output, bool skin, bool bake)
+    private static void BuildBundle(string input, string hlslPath, string output, bool skin, bool bake, bool kksSkin)
     {
         var shaderName = skin ? "SkinEffects/BodyCum Skin Projection" : "SkinEffects/Hair Juice Projection";
         var address = skin ? "assets/skineffects/bodycum_skin.shader" : "assets/skineffects/hair_juice.shader";
@@ -52,14 +55,20 @@ internal static class PackHairShader
         var vectors = skin ? SkinVectors :
             HairVectors.Concat(new[] { "_HairProjectionDimensions", "_HairProjectionOffsets" }).ToArray();
         var textures = skin ? SkinTextures : HairTextures.Concat(new[] { "_HairDirectionMask" }).ToArray();
+        if (kksSkin)
+        {
+            shaderName = "SkinEffects/BodyCum KKS Skin Projection";
+            address = "assets/skineffects/bodycum_kks_skin.shader";
+            bundleName = "skineffects_bodycum_kks_skin";
+        }
         var sourceCode = ReadProjectionSource(hlslPath, skin, bake);
         if (bake)
         {
             shaderName = "Hidden/BodyCum/BustPatternBake";
             address = "assets/bodycum/bust_pattern_bake.shader";
             bundleName = "bodycum_bust_pattern_bake";
-            vectors = new[] { "_BustBakeScale", "_BustBakeTransform" };
-            textures = new[] { "_BustBakeSource" };
+            vectors = new[] { "_BustBakeScale", "_BustBakeTransform", "_BustBakeLayout" };
+            textures = new[] { "_BustBakeSource", "_BustBakeArms" };
         }
         var vertexCode = Dxbc.Compile("#define HAIR_VERTEX\n" + sourceCode, "vs_4_0");
         var pixelCode = Dxbc.Compile(sourceCode, "ps_4_0");
@@ -103,6 +112,8 @@ internal static class PackHairShader
             ValidatePixelSamplerBindings(ShaderProgramTable.Read(blob, 1), pixel.m_Parameters, names, textures);
 
             SetOverlayState(pass, skin || bake);
+            if (kksSkin)
+                pass.m_State.zTest.val = 3; // Equal against the KKS skin pass, including its native cutouts.
             if (bake)
             {
                 var state = pass.m_State;
@@ -138,7 +149,7 @@ internal static class PackHairShader
             Shader packed = check.Cabinet.LoadComponent(ShaderBundleWriter.ShaderPathId);
             var pass = packed.m_ParsedForm.m_SubShaders.Single().m_Passes.Single();
             if (check.Cabinet.Bundle.m_Container.Single().Key != address ||
-                !vectors.Concat(textures).SequenceEqual(packed.m_ParsedForm.m_PropInfo.m_Props.Select(p => p.m_Name)) ||
+                !vectors.Concat(textures.Where(name => name != EyeMaskGlobal)).SequenceEqual(packed.m_ParsedForm.m_PropInfo.m_Props.Select(p => p.m_Name)) ||
                 packed.m_ParsedForm.m_Name != shaderName || pass.progVertex.m_SubPrograms.Single().m_BlobIndex != 0 ||
                 pass.progFragment.m_SubPrograms.Single().m_BlobIndex != 1)
                 throw new InvalidDataException("Projection shader bundle did not round-trip.");
@@ -209,6 +220,7 @@ internal static class PackHairShader
         }
         for (int slot = 0; slot < textures.Length; slot++)
         {
+            if (textures[slot] == EyeMaskGlobal) continue;
             var property = BuildProperty(texture, textures[slot], new float[4]);
             // Projection patterns and region masks contribute no coverage until supplied at runtime.
             if (slot >= 2)

@@ -71,7 +71,7 @@ namespace BodyCum
                 renderer.BakeMesh(_baked);
                 _baked.GetVertices(_vertices);
                 if (_vertices.Count != mesh.vertexCount) return state.Gain;
-                // Unity 5.6 already includes lossy scale when baking; remove the Studio
+                // The Studio snapshot already includes lossy scale when baking; remove the Studio
                 // character transform so resizing an entire character does not repaint it.
                 var toCharacter = character.transform.worldToLocalMatrix *
                     Matrix4x4.TRS(renderer.transform.position, renderer.transform.rotation, Vector3.one);

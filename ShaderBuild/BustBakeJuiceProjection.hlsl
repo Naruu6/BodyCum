@@ -11,15 +11,42 @@ BakeFragment main(float2 uv : TEXCOORD0) {
     return output;
 }
 #else
-cbuffer Params : register(b0) { float4 _BustBakeScale : packoffset(c0); float4 _BustBakeTransform : packoffset(c1); };
+cbuffer Params : register(b0) {
+    float4 _BustBakeScale : packoffset(c0);
+    float4 _BustBakeTransform : packoffset(c1);
+    float4 _BustBakeLayout : packoffset(c2);
+};
 Texture2D _BustBakeSource : register(t0);
+Texture2D _BustBakeArms : register(t1);
 SamplerState bakeSampler : register(s0);
+SamplerState armsSampler : register(s1);
+
+float4 SampleRepeated(float2 uv) {
+    uv = uv * _BustBakeTransform.xy + _BustBakeTransform.zw;
+    return _BustBakeSource.SampleGrad(bakeSampler, frac(uv), ddx(uv), ddy(uv));
+}
+
+float4 SamplePattern(float2 uv) {
+    if (_BustBakeLayout.x <= 0)
+        return _BustBakeSource.Sample(bakeSampler, uv * _BustBakeTransform.xy + _BustBakeTransform.zw);
+
+    float2 arms = _BustBakeArms.Sample(armsSampler, uv).rg;
+    float2 repeated = uv * _BustBakeLayout.x;
+    float4 body = SampleRepeated(repeated);
+    float4 left = SampleRepeated(float2(repeated.y, -repeated.x));
+    float4 right = SampleRepeated(float2(-repeated.y, repeated.x));
+    if (_BustBakeLayout.y > 0.0)
+        return lerp(body, uv.y > .73 ? left : right, arms.x);
+    return lerp(lerp(body, left, arms.x), right, arms.y);
+}
+
 float4 main(BakeFragment input) : SV_Target {
-    float4 original = _BustBakeSource.Sample(bakeSampler, input.uv * _BustBakeTransform.xy + _BustBakeTransform.zw);
-    float weight = BustWarpWeight(input.uv);
-    if (weight <= 0) return original;
-    float2 uv = WarpBustUv(input.uv, _BustBakeScale.xy, _BustBakeScale.zw);
-    float4 corrected = _BustBakeSource.Sample(bakeSampler, uv * _BustBakeTransform.xy + _BustBakeTransform.zw);
-    return lerp(original, corrected, weight);
+    float4 original = SamplePattern(input.uv);
+    if (any(_BustBakeScale)) {
+        float weight = BustWarpWeight(input.uv);
+        float2 uv = WarpBustUv(input.uv, _BustBakeScale.xy, _BustBakeScale.zw);
+        original = lerp(original, SamplePattern(uv), weight);
+    }
+    return original;
 }
 #endif

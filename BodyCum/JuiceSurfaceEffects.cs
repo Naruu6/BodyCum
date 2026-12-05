@@ -23,6 +23,8 @@ namespace BodyCum
         private readonly Dictionary<OCIChar, HairJuiceProfile> _profiles = new Dictionary<OCIChar, HairJuiceProfile>();
         private readonly Dictionary<OCIChar, HairJuiceProfile> _regularHairProfiles = new Dictionary<OCIChar, HairJuiceProfile>();
         private readonly JuiceCameraBuffers _cameraBuffers = new JuiceCameraBuffers();
+        // Sunshine draws the eyes in the transparent pass, after the face has written depth.
+        private readonly JuiceCameraBuffers _faceBuffers = new JuiceCameraBuffers(CameraEvent.BeforeForwardAlpha);
         private readonly JuiceDrawMaterials _materials = new JuiceDrawMaterials();
         private readonly SkinJuiceRenderer _skin;
         private readonly NativeJuiceMaterials _native;
@@ -53,19 +55,6 @@ namespace BodyCum
         internal HairJuiceProfile Edit(OCIChar character) => EditHairProfile(character, false);
         internal void Set(OCIChar character, HairJuiceProfile profile) => _profiles[character] = profile;
         internal void SetRegularHair(OCIChar character, HairJuiceProfile profile) => _regularHairProfiles[character] = profile;
-
-        internal void RestoreAccessoryProfile(OCIChar actor, HairJuiceProfile profile)
-        {
-            foreach (var slot in profile.Slots)
-            {
-                if (!TryGetAccessory(actor.charInfo, slot.Key, out var root, out var identity) || identity != slot.Value)
-                    continue;
-                if (profile.RestoredAccessoryRoots == null)
-                    profile.RestoredAccessoryRoots = new HashSet<Transform>();
-                profile.RestoredAccessoryRoots.Add(root.transform);
-            }
-            Set(actor, profile);
-        }
 
         internal HairJuiceProfile GetHairProfile(OCIChar character, bool regularHair)
         {
@@ -181,9 +170,13 @@ namespace BodyCum
             if (frame >= _nextCleanup)
                 Cleanup(frame);
 
+            var face = _faceBuffers.Begin(camera);
+            if (!_skin.Record(camera, _faceBuffers, ref face, frame, true) && face != null)
+                _faceBuffers.Remove(camera, face);
+
             var buffer = _cameraBuffers.Begin(camera);
             _surfaceFrustum = GeometryUtility.CalculateFrustumPlanes(camera);
-            var hasDraw = _skin.Record(camera, _cameraBuffers, ref buffer, frame);
+            var hasDraw = _skin.Record(camera, _cameraBuffers, ref buffer, frame, false);
             hasDraw |= RecordHairSlots(camera, ref buffer, frame, _profiles, false);
             hasDraw |= RecordHairSlots(camera, ref buffer, frame, _regularHairProfiles, true);
             hasDraw |= RecordClothes(camera, ref buffer, frame);
@@ -210,7 +203,7 @@ namespace BodyCum
                 if (!head)
                     continue;
 
-                if (!TryGetBodyPattern(character, out var pattern))
+                if (!TryGetHairPattern(character, frame, out var pattern))
                     continue;
 
                 // Extend the original texture coordinates downwards without stretching the drops.
@@ -228,7 +221,6 @@ namespace BodyCum
                     _slotRenderers.Add(character.objHair);
                 _strandParts.Clear();
                 _selectedAccessories.Clear();
-                var placementReady = true;
                 foreach (var slot in profile.Slots)
                 {
                     GameObject root;
@@ -243,13 +235,10 @@ namespace BodyCum
                     }
                     if (!EnsureShader())
                         break;
-                    placementReady &= PrepareSurfaceSlot(entry.Key, root, head.transform, slotKey, frame);
+                    PrepareHairSlot(entry.Key, root, head.transform, slotKey, frame);
                     _selectedAccessories.Add(new AccessorySelection { Root = root, SlotKey = slotKey });
                 }
-                // Build overlapping strand offsets together once the new surfaces settle.
-                // Existing surfaces keep drawing their last completed layout while they wait.
-                if (placementReady)
-                    PrepareStrandLayout();
+                PrepareStrandLayout();
                 foreach (var selection in _selectedAccessories)
                 {
                     buffer = buffer ?? _cameraBuffers.Create(camera);
@@ -260,6 +249,23 @@ namespace BodyCum
                 _selectedAccessories.Clear();
             }
             return hasDraw;
+        }
+
+        private bool TryGetHairPattern(ChaControl character, int frame, out BodyPattern pattern)
+        {
+            if (!TryGetBodyPattern(character, out pattern))
+                return false;
+            if (pattern.Texture.name == "liquid01_t" && pattern.Texture.width == 512 && pattern.Texture.height == 512)
+            {
+                var atlas = _native.GetSurfacePatternAtlas(pattern.Texture, GetDirectionMask(), frame);
+                if (atlas)
+                {
+                    pattern.Texture = atlas;
+                    pattern.Scale *= .28f;
+                    pattern.Offset *= .28f;
+                }
+            }
+            return true;
         }
 
         private bool TryGetBodyPattern(ChaControl character, out BodyPattern pattern)
@@ -349,7 +355,7 @@ namespace BodyCum
                     !TryGetSurfaceMesh(actor, renderer, root.transform, anchor, slotKey, frame, true, out var surface))
                     continue;
                 var pendingPlacement = surface.Reference.CaptureUntil >= frame;
-                if (hairSurface && (pendingPlacement || surface.StrandGroup == null))
+                if (hairSurface && surface.StrandGroup == null)
                     continue;
                 if (adaptiveHair && surface.StrandGroup != null && !SameStrandShaders(surface, sources))
                     surface.StrandGroup = null;
@@ -408,12 +414,14 @@ namespace BodyCum
             _materials.Trim(frame);
             _skin.Trim(frame);
             CleanupSurfaceMeshes(frame);
+            _faceBuffers.Trim();
             _cameraBuffers.Trim();
         }
 
         private void ReleaseDrawResources()
         {
             ReleaseSurfaceMeshes();
+            _faceBuffers.Release();
             _cameraBuffers.Release();
             _materials.Release();
             _skin.Release();

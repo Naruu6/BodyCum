@@ -8,7 +8,7 @@ namespace BodyCum
 {
     internal sealed partial class JuiceSurfaceEffects
     {
-        private const int PlacementWarmupFrames = 30;
+        private const int ClothingPlacementWarmupFrames = 30;
         private readonly Dictionary<OCIChar, SurfaceProjectionState> _surfaceStates = new Dictionary<OCIChar, SurfaceProjectionState>();
         private readonly Dictionary<Renderer, SurfaceMesh> _surfaceMeshes = new Dictionary<Renderer, SurfaceMesh>();
         private readonly Dictionary<Renderer, SurfaceFailure> _surfaceFailures = new Dictionary<Renderer, SurfaceFailure>();
@@ -120,7 +120,7 @@ namespace BodyCum
                 (_surfaceFailures.TryGetValue(renderer, out var failure) &&
                 failure.Source == source && frame < failure.RetryFrame))
                 return false;
-            // Unity 5.6 BakeMesh already applies scale and parent shear to its output vertices.
+            // The Studio BakeMesh output includes scale and parent shear to its output vertices.
             // Its coordinate frame contains translation and rotation only; applying localToWorld again double-scales them.
             var drawMatrix = renderer is SkinnedMeshRenderer
                 ? Matrix4x4.TRS(renderer.transform.position, renderer.transform.rotation, Vector3.one)
@@ -165,10 +165,9 @@ namespace BodyCum
                         reference = new SurfaceProjectionReference
                         {
                             VertexCount = source.vertexCount, TopologyHash = topology, MeshName = source.name,
-                            // A restored Studio accessory can commit its first valid layout before drawing.
-                            CaptureUntil = slotKey.StartsWith("accessory/", StringComparison.Ordinal) &&
-                                Get(actor)?.RestoredAccessoryRoots?.Contains(root) == true
-                                ? -1 : frame + PlacementWarmupFrames,
+                            // Hair commits its first valid pose, so activation never waits for a fixed number of frames.
+                            CaptureUntil = slotKey.StartsWith("clothes/", StringComparison.Ordinal)
+                                ? frame + ClothingPlacementWarmupFrames : -1,
                             MeshToAnchor = anchor.worldToLocalMatrix * drawMatrix,
                             Minimum = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity),
                             Maximum = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity)
@@ -261,22 +260,15 @@ namespace BodyCum
                 state.References.Remove(key);
         }
 
-        private bool PrepareSurfaceSlot(OCIChar actor, GameObject root, Transform anchor, string slotKey, int frame)
+        private void PrepareHairSlot(OCIChar actor, GameObject root, Transform anchor, string slotKey, int frame)
         {
             // Capture all parts together. A later camera angle or hidden hair card must not choose a new pose.
-            var ready = true;
             root.GetComponentsInChildren(true, _renderers);
             foreach (var renderer in _renderers)
                 if (renderer && _slotRenderers.Contains(renderer.transform, root.transform) && SlotRenderers.GetMesh(renderer) &&
                     TryGetSurfaceMesh(actor, renderer, root.transform, anchor, slotKey, frame, false, out var surface))
-                {
-                    if (surface.Reference.CaptureUntil >= frame)
-                        ready = false;
-                    else
-                        _strandParts.Add(surface);
-                }
+                    _strandParts.Add(surface);
             _renderers.Clear();
-            return ready;
         }
 
         // Visibility must not repaint the other hair slots. Keep only placements that have already
@@ -288,7 +280,7 @@ namespace BodyCum
             {
                 if (!renderer || !_surfaceMeshes.TryGetValue(renderer, out var surface) ||
                     surface.Actor != actor || surface.SlotKey != slotKey || surface.Source != SlotRenderers.GetMesh(renderer) ||
-                    surface.StrandGroup == null || surface.Reference.CaptureUntil >= frame)
+                    surface.StrandGroup == null)
                     continue;
                 surface.LastFrame = frame;
                 _strandParts.Add(surface);
@@ -325,6 +317,7 @@ namespace BodyCum
         {
             // Camera buffers can outlive the last render of a camera. Remove their mesh references
             // before scene replacement or global OFF retires the snapshots.
+            _faceBuffers.ClearCommands();
             _cameraBuffers.ClearCommands();
             _expiredRenderers.Clear();
             foreach (var entry in _surfaceMeshes)

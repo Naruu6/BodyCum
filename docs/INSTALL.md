@@ -1,30 +1,11 @@
-# Installing BodyCum
+# Install KKS BodyCum
 
-BodyCum runs in Koikatsu CharaStudio on Windows with Direct3D 11. Install [BepInEx 5](https://github.com/BepInEx/BepInEx/releases), the Koikatsu version of [KKAPI 1.42.1 or later](https://github.com/IllusionMods/IllusionModdingAPI/releases), and Extended Save from the [Koikatsu BepisPlugins package](https://github.com/IllusionMods/BepisPlugins/releases).
+You need Koikatsu Sunshine CharaStudio, Direct3D 11, BepInEx 5, KKSAPI 1.42.1 or later, and the Sunshine version of Extended Save.
 
-## Install or update
+KKS BodyCum uses Sunshine's own Juices textures. It works with a standalone Sunshine installation.
 
 1. Close CharaStudio.
-2. Get `BodyCum.dll` from the [latest release](https://github.com/Naruu6/BodyCum/releases/latest). If you're updating, back up your old DLL first.
-3. Put the DLL in `BepInEx/plugins` under your Koikatsu folder and launch CharaStudio.
+2. Place [KKS_BodyCum.dll](https://github.com/Naruu6/BodyCum/releases/download/kks-v1.0.0/KKS_BodyCum.dll) in `BepInEx/plugins` under your Koikatsu Sunshine installation.
+3. Start CharaStudio, select a character, and open Status → Juices. Use the BodyCum toggle and the controls below it.
 
-BodyCum works alongside the original [SkinEffects](https://github.com/ManlyMarco/Illusion_SkinEffects). If your copy of `KK_SkinEffects.dll` already has BodyCum's controls built in, restore the original SkinEffects DLL first.
-
-## Use the controls
-
-1. Select the character you want to edit in the CharaStudio **Workspace**.
-
-   ![A character selected in the CharaStudio Workspace](images/workspace-character-selected.png)
-
-2. Open **Status → Juices**.
-3. Turn on **BodyCum** for that character.
-
-   ![CharaStudio with Status selected, Juices open, and the green BodyCum ON indicator](images/status-juices-on.png)
-
-- Use **Juice color**, **Opacity**, **Density**, and **Brightness** to adjust the effect.
-- **Belly** and **Tongue** each have an amount setting. For **Hair**, **Accessory**, and **Clothes**, choose a slot, pick a level, and adjust **X**, **Y**, and **Size** to place the pattern. **All ON** and **All OFF** select or clear eligible slots together.
-
-Character settings and surface placements are saved with the scene.
-
-When you open a saved scene, the effect appears as soon as the hair accessory can be rendered. When you add or change a character, the hair effect may take a moment to appear. Custom meshes with unusual UVs or transparency may look different.
-
+For original Koikatsu, use the [KK release](https://github.com/Naruu6/BodyCum/releases/tag/v1.0.1).

@@ -13,7 +13,9 @@ namespace BodyCum
     internal sealed partial class CustomJuiceColor
     {
         private const string Section = "Custom Juice Color";
-        private const string DefaultHex = "#F5F3EB";
+        private const string DefaultHex = "#FFFFFF";
+        private const int DefaultOpacity = 100;
+        private const int DefaultDensity = 100;
         private const string ResourcePrefix = "BodyCum.Resources.CustomJuiceColor";
         private const string ShaderNamePrefix = "SkinEffects/Custom Juice ";
 
@@ -80,18 +82,45 @@ namespace BodyCum
             _log = log;
             _color = config.Bind(Section, "Juice Color", DefaultHex,
                 "RGB color in #RRGGBB format. Invalid values use " + DefaultHex + ".");
-            _opacity = config.Bind(Section, "Juice Opacity", 90,
+            _opacity = config.Bind(Section, "Juice Opacity", DefaultOpacity,
                 new ConfigDescription("Opacity as a percentage.", new AcceptableValueRange<int>(0, 100)));
-            _density = config.Bind(Section, "Juice Density", 0,
+            _density = config.Bind(Section, "Juice Density", DefaultDensity,
                 new ConfigDescription("Strengthens the existing liquid marks while preserving their pattern and feathered edges.",
                     new AcceptableValueRange<int>(0, 100)));
             _brightness = config.Bind(Section, "Juice Brightness", 100,
                 new ConfigDescription("Brightness as a percentage.", new AcceptableValueRange<int>(0, 200)));
+            UpdateLegacyDefaults(config);
             _color.SettingChanged += SettingsChanged;
             _opacity.SettingChanged += SettingsChanged;
             _density.SettingChanged += SettingsChanged;
             _brightness.SettingChanged += SettingsChanged;
         }
+
+        private void UpdateLegacyDefaults(ConfigFile config)
+        {
+            var migrated = config.Bind("Compatibility", "White Defaults Applied", false,
+                "Tracks the one-time update of the original Sunshine color defaults.");
+            if (migrated.Value)
+                return;
+
+            var autoSave = config.SaveOnConfigSet;
+            config.SaveOnConfigSet = false;
+            try
+            {
+                if (string.Equals(_color.Value?.Trim(), "#F5F3EB", StringComparison.OrdinalIgnoreCase) &&
+                    _opacity.Value == 90 && _density.Value == 0 && _brightness.Value == 100)
+                {
+                    _color.Value = DefaultHex;
+                    _opacity.Value = DefaultOpacity;
+                    _density.Value = DefaultDensity;
+                }
+                migrated.Value = true;
+            }
+            finally { config.SaveOnConfigSet = autoSave; }
+            if (autoSave)
+                config.Save();
+        }
+
 
         private void SettingsChanged(object sender, EventArgs args) => _settingsDirty = true;
 
@@ -250,6 +279,7 @@ namespace BodyCum
 
         internal void RestoreMaterials()
         {
+            _limbMasks.Trim(-1);
             NativeSkinStages.Clear();
             _bustGeometry.Clear();
             foreach (var entry in _materials)

@@ -4,7 +4,7 @@ BodyCum is based on ManlyMarco's [Illusion_SkinEffects 3.0.2](https://github.com
 
 ## Tools and dependencies
 
-BodyCum runs on Koikatsu CharaStudio with [BepInEx](https://github.com/BepInEx/BepInEx), [KKAPI](https://github.com/IllusionMods/IllusionModdingAPI), and [Extended Save](https://github.com/IllusionMods/BepisPlugins). The build tools use Microsoft Roslyn and SB3Utility. Install those tools and dependencies separately under their own terms.
+KKS BodyCum runs on Koikatsu Sunshine CharaStudio with [BepInEx](https://github.com/BepInEx/BepInEx), [KKSAPI](https://github.com/IllusionMods/IllusionModdingAPI), and [Extended Save](https://github.com/IllusionMods/BepisPlugins). The build tools use Microsoft Roslyn and SB3Utility. Install those tools and dependencies separately under their own terms.
 
 ## Shaders and artwork
 

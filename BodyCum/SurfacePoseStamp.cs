@@ -27,7 +27,7 @@ namespace BodyCum
         private BonePose[] _bones;
         private float[] _blendShapes;
         private SkinQuality _quality;
-        private BlendWeights _blendWeights;
+        private SkinWeights _blendWeights;
 
         private SurfacePoseStamp() { }
 
@@ -46,7 +46,7 @@ namespace BodyCum
             _rootAlive = _rootBone;
             _rootMatrix = _rootAlive ? _rootBone.localToWorldMatrix : Matrix4x4.identity;
             _quality = renderer.quality;
-            _blendWeights = QualitySettings.blendWeights;
+            _blendWeights = QualitySettings.skinWeights;
 
             var bones = renderer.bones;
             var boneCount = bones == null ? 0 : bones.Length;
@@ -78,7 +78,7 @@ namespace BodyCum
         internal bool Matches(SkinnedMeshRenderer renderer)
         {
             if (!renderer || !ReferenceEquals(renderer, _renderer) || renderer.quality != _quality ||
-                QualitySettings.blendWeights != _blendWeights || !SameMatrix(renderer.localToWorldMatrix, _rendererMatrix))
+                QualitySettings.skinWeights != _blendWeights || !SameMatrix(renderer.localToWorldMatrix, _rendererMatrix))
                 return false;
 
             var mesh = renderer.sharedMesh;

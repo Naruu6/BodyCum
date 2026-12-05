@@ -4,11 +4,12 @@ param(
     [string]$Sb3UtilityPath,
     [string]$OutputPath,
     [switch]$Skin,
-    [switch]$BustBake
+    [switch]$BustBake,
+    [switch]$KksSkin
 )
 
 $ErrorActionPreference = 'Stop'
-$variant = if ($BustBake) { 'BustBake' } elseif ($Skin) { 'Skin' } else { 'Hair' }
+$variant = if ($KksSkin) { 'KksSkin' } elseif ($BustBake) { 'BustBake' } elseif ($Skin) { 'Skin' } else { 'Hair' }
 if (!$OutputPath) {
     $OutputPath = Join-Path $PSScriptRoot ('BodyCum\Resources\CustomJuiceColor.' + $variant + '.bundle')
 }
@@ -28,9 +29,11 @@ $sources = 'Dxbc.cs', 'ShaderBundleWriter.cs', 'PackedShaderPrograms.cs', 'PackH
     ForEach-Object { Join-Path $tools $_ }
 & $compiler /nologo /platform:x64 /optimize+ /main:PackHairShader "/out:$pack" @refs @sources
 if ($LASTEXITCODE -ne 0) { throw 'Could not compile the hair shader packing tool.' }
+$hlslVariant = if ($KksSkin) { 'Skin' } else { $variant }
 $options = @()
 if ($BustBake) { $options += '--bust-bake' }
+elseif ($KksSkin) { $options += '--kks-skin' }
 elseif ($Skin) { $options += '--skin' }
-& $pack $Sb3UtilityPath $gameBundle (Join-Path $tools ($variant + 'JuiceProjection.hlsl')) $OutputPath @options
+& $pack $Sb3UtilityPath $gameBundle (Join-Path $tools ($hlslVariant + 'JuiceProjection.hlsl')) $OutputPath @options
 if ($LASTEXITCODE -ne 0) { throw 'Could not build the hair shader AssetBundle.' }
 Get-FileHash -LiteralPath $OutputPath -Algorithm SHA256

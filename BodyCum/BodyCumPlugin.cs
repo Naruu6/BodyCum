@@ -12,14 +12,15 @@ using Studio;
 
 namespace BodyCum
 {
-    [BepInPlugin(GUID, "BodyCum", Version)]
-    [BepInProcess("CharaStudio")]
+    [BepInPlugin(GUID, "KKS BodyCum", PluginVersion)]
+    [BepInProcess(KoikatuAPI.StudioProcessName)]
     [BepInDependency(KoikatuAPI.GUID, "1.42.1")]
     [BepInDependency("com.bepis.bepinex.extendedsave")]
     internal sealed class BodyCumPlugin : BaseUnityPlugin
     {
-        internal const string GUID = "koikatsu.bodycum";
-        internal const string Version = "1.0.1";
+        internal const string GUID = "koikatsusunshine.bodycum";
+        internal const string Version = "1";
+        internal const string PluginVersion = Version + ".0.0";
         private const string SkinEffectsGuid = "Marco.SkinEffects";
         private const string LegacyConfigSection = "Custom Juice Color";
         private static readonly HashSet<OCIChar> DisabledCharacters = new HashSet<OCIChar>();

@@ -18,6 +18,7 @@ namespace BodyCum
         private readonly HashSet<Material> _sharedMaterials = new HashSet<Material>();
         private readonly List<Renderer> _ownershipRenderers = new List<Renderer>();
         private readonly Dictionary<int, Material> _nativeMaterials = new Dictionary<int, Material>();
+        private readonly SkinLimbMasks _limbMasks = new SkinLimbMasks();
         internal readonly List<SkinJuiceLayer> SkinLayers = new List<SkinJuiceLayer>();
         internal readonly List<NativeSkinStage> NativeSkinStages = new List<NativeSkinStage>();
 
@@ -42,12 +43,14 @@ namespace BodyCum
                 if (!BodyCumPlugin.IsCharacterEnabled(slot.Actor))
                     continue;
                 var settings = GetSettings(slot.Actor);
+                if (settings.Opacity == 0)
+                    continue;
                 var color = settings.ToShaderColor(linear);
                 var density = settings.Density / 100f;
+                var regions = slot.Face ? Vector4.zero : GetBodyTiers(slot.Actor);
                 var belly = slot.MainBody && slot.Actor.charInfo.sex == 1 ? GetBellyLevel(slot.Actor) : (byte)0;
                 var extra = Vector4.zero;
-                if (!slot.Face && slot.Actor.charInfo.sex == 1 && settings.Opacity != 0 &&
-                    slot.Actor.GetSiruFlags(SiruPart.SiruFrontUp) > 0)
+                if (regions.x > 0 && slot.Actor.charInfo.sex == 1)
                 {
                     if (measured != slot.Actor)
                     {
@@ -57,17 +60,22 @@ namespace BodyCum
                     extra = bustExtra;
                 }
                 // A shared Material can't carry different overrides for different actors.
-                var stage = new NativeSkinStage(slot.Renderer, slot.Material, slot.Index,
-                    slot.Face ? (byte)0 : slot.Actor.GetSiruFlags(SiruPart.SiruFrontUp));
                 if (!_sharedMaterials.Contains(slot.Material) &&
-                    ApplyIfActive(slot.Material, slot.Face, frame, color, density, belly, extra, stage.HasActive))
+                    ApplyIfActive(slot.Material, slot.Face, frame, color, density, belly, extra, regions != Vector4.zero))
                 {
+                    var mask = ReadTexture(slot.Material, LiquidMask, out var maskTransform, out _);
+                    var limbs = regions != Vector4.zero
+                        ? _limbMasks.Get(slot.Renderer, slot.Index, mask, maskTransform, frame) : null;
+                    var arms = slot.Actor.charInfo.sex == 1 && IsStockBodyTile(slot.Material.GetTexture(LiquidTexture))
+                        ? limbs?.ArmDirections : null;
+                    var stage = new NativeSkinStage(slot.Renderer, slot.Material, slot.Index, regions,
+                        limbs?.Coverage, arms);
                     if (stage.NeedsOverride) NativeSkinStages.Add(stage);
                     continue;
                 }
-                if (settings.Opacity != 0)
-                    QueueSkinLayer(slot, belly, color, density, extra);
+                QueueSkinLayer(slot, belly, color, density, extra, regions, frame);
             }
+            _limbMasks.Trim(frame);
         }
 
         private void CollectSkinSlots(bool includeClothes)
@@ -136,12 +144,15 @@ namespace BodyCum
                 _materialOwners.Add(material, actor);
         }
 
-        private void QueueSkinLayer(SkinSlot slot, byte belly, Vector4 color, float density, Vector4 bustExtra)
+        private static Vector4 GetBodyTiers(OCIChar actor) => new Vector4(
+            actor.GetSiruFlags(SiruPart.SiruFrontUp), actor.GetSiruFlags(SiruPart.SiruFrontDown),
+            actor.GetSiruFlags(SiruPart.SiruBackUp), actor.GetSiruFlags(SiruPart.SiruBackDown));
+
+        private void QueueSkinLayer(SkinSlot slot, byte belly, Vector4 color, float density, Vector4 bustExtra,
+            Vector4 regions, int frame)
         {
             var actor = slot.Actor;
             var face = slot.Face ? actor.GetSiruFlags(SiruPart.SiruKao) : 0;
-            var regions = slot.Face ? Vector4.zero : new Vector4(actor.GetSiruFlags(SiruPart.SiruFrontUp),
-                actor.GetSiruFlags(SiruPart.SiruFrontDown), actor.GetSiruFlags(SiruPart.SiruBackUp), actor.GetSiruFlags(SiruPart.SiruBackDown));
             if (face == 0 && belly == 0 && regions == Vector4.zero)
                 return;
 
@@ -165,16 +176,33 @@ namespace BodyCum
             if (!pattern || !mask)
                 return;
 
+            Texture2D armDirections = null;
+            if (regions != Vector4.zero)
+            {
+                var limbs = _limbMasks.Get(slot.Renderer, slot.Index, mask, maskTransform, frame);
+                if (limbs != null && limbs.Coverage)
+                {
+                    mask = limbs.Coverage;
+                    maskTransform = SkinLimbMasks.DefaultTransform;
+                    if (character.sex == 1 && IsStockBodyTile(pattern))
+                        armDirections = limbs.ArmDirections;
+                }
+            }
+
             var textureSpace = new Vector4(patternTransform.x * tiling.z, patternTransform.y * tiling.w,
                 patternTransform.z + patternTransform.x * tiling.x, patternTransform.w + patternTransform.y * tiling.y);
             SkinLayers.Add(new SkinJuiceLayer
             {
-                Actor = actor, Renderer = slot.Renderer, Index = slot.Index, Source = slot.Material, Color = color,
+                Actor = actor, Renderer = slot.Renderer, Index = slot.Index, Source = slot.Material, Face = slot.Face,
+                ArmDirections = armDirections, Color = color,
                 Density = density, BodyTiers = regions, FaceAndBelly = new Vector4(face, belly, bustExtra.x, bustExtra.y),
                 InnerBustGain = new Vector2(bustExtra.z, bustExtra.w),
                 Pattern = pattern, PatternTransform = textureSpace, Mask = mask, MaskTransform = maskTransform
             });
         }
+
+        // A replacement body atlas already has its own layout.
+        private static bool IsStockBodyTile(Texture pattern) => pattern && pattern.name == "liquid01_t";
 
         internal Material GetStockSkin(ChaControl character, bool face)
         {
@@ -225,6 +253,9 @@ namespace BodyCum
         internal Renderer Renderer;
         internal int Index;
         internal Material Source;
+        internal bool Face;
+        internal Texture2D ArmDirections;
+        internal RenderTexture OrientedPattern;
         internal Vector4 Color;
         internal float Density;
         internal Vector4 BodyTiers;
@@ -239,21 +270,43 @@ namespace BodyCum
     internal struct NativeSkinStage
     {
         private const string Breast = "_liquidftop";
+        private const string Mask = "_liquidmask";
         internal readonly Renderer Renderer;
         internal readonly Material Source;
         internal readonly int Index;
-        private readonly byte _tier;
+        private readonly Vector4 _tiers;
+        internal readonly Texture2D ArmDirections;
+        private readonly Texture2D _mask;
 
-        internal NativeSkinStage(Renderer renderer, Material source, int index, byte tier)
+        internal NativeSkinStage(Renderer renderer, Material source, int index, Vector4 tiers, Texture2D mask,
+            Texture2D armDirections)
         {
             Renderer = renderer;
             Source = source;
             Index = index;
-            _tier = tier;
+            _tiers = tiers;
+            _mask = mask;
+            ArmDirections = armDirections;
         }
 
-        internal bool HasActive => _tier > 0;
-        internal bool NeedsOverride => HasActive && Source.HasProperty(Breast) && Source.GetFloat(Breast) < _tier;
-        internal void Apply(Material target) => target.SetFloat(Breast, _tier);
+        private bool NeedsBreast => _tiers.x > 0 && Source.HasProperty(Breast) && Source.GetFloat(Breast) < _tiers.x;
+        internal bool NeedsOverride => _mask || NeedsBreast;
+
+        internal void Apply(Material target)
+        {
+            if (!_mask)
+            {
+                if (NeedsBreast) target.SetFloat(Breast, _tiers.x);
+                return;
+            }
+            // The native pass can still hold the preceding frame's tiers during a Studio change.
+            target.SetFloat(Breast, _tiers.x);
+            target.SetFloat("_liquidfbot", _tiers.y);
+            target.SetFloat("_liquidbtop", _tiers.z);
+            target.SetFloat("_liquidbbot", _tiers.w);
+            target.SetTexture(Mask, _mask);
+            target.SetTextureScale(Mask, Vector2.one);
+            target.SetTextureOffset(Mask, Vector2.zero);
+        }
     }
 }

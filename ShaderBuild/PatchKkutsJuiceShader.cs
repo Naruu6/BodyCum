@@ -7,7 +7,7 @@ using System.Text;
 
 internal static class PatchKkutsJuiceShader
 {
-    private const string TessHash = "B17B73D6D196A8DAEE2CF253B43CB911AE2B2EB831D6C028B1EB13220698D7D4";
+    private const string TessHash = "377EE325407EBA8330BD11AAECB8566D215C5E05BE22B1C5B74D6FF5C72D0356";
     private const string RegularHash = "0A82D780DC31ECF03DB9FD3405C45539913D51A4421CADD2F9B3CF4FE9E6470B";
     private const string PropertyName = "_SkinEffectsJuiceColor";
     private const string DensityPropertyName = "_SkinEffectsJuiceDensity";
@@ -36,7 +36,7 @@ internal static class PatchKkutsJuiceShader
             string hash;
             using (var sha = SHA256.Create())
                 hash = BitConverter.ToString(sha.ComputeHash(input)).Replace("-", "");
-            Check(hash == TessHash || hash == RegularHash, "Unsupported KKUTS v2.3 shader blob.");
+            Check(hash == TessHash || hash == RegularHash, "Unsupported KKS KKUTS Tess shader blob.");
 
             var output = Patch(input, hash == TessHash);
             File.WriteAllBytes(arguments[1], output);
@@ -110,7 +110,7 @@ internal static class PatchKkutsJuiceShader
             "Unexpected Unity parameter layout for variant " + variant);
         int sizeOffset = globalsNameOffset + 8;
         int originalGlobalsSize = Dxbc.ReadInt(data, sizeOffset);
-        Check(originalGlobalsSize >= 1680 && originalGlobalsSize <= 1824 && originalGlobalsSize % 16 == 0,
+        Check(originalGlobalsSize >= 1680 && originalGlobalsSize <= 1856 && originalGlobalsSize % 16 == 0,
             "Unexpected Unity global constant buffer size for variant " + variant);
         int countOffset = sizeOffset + 4;
         int parameterCount = Dxbc.ReadInt(data, countOffset);

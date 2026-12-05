@@ -13,6 +13,9 @@ namespace BodyCum
         private const string BakeResource = "BodyCum.Resources.CustomJuiceColor.BustBake.bundle";
         private const string NormalTexture = "_Texture3";
         private const string NativeTiling = "_LiquidTiling";
+        private const string LiquidMask = "_liquidmask";
+        // Four repeats in a body atlas sampled at 0.28 of the game's liquid tiling.
+        private const float BodyTileScale = 4f * 0.28f;
         private Material _bustBake;
         private bool _bustBakeTried;
         private Camera _materialOverrideCamera;
@@ -34,15 +37,24 @@ namespace BodyCum
         private struct BustTextureKey : IEquatable<BustTextureKey>
         {
             internal Texture Source;
+            internal Texture2D ArmDirections;
+            internal bool Surface;
             internal Vector4 Transform;
             internal Vector4 Extra;
 
             public bool Equals(BustTextureKey other) =>
-                ReferenceEquals(Source, other.Source) && Transform.Equals(other.Transform) && Extra.Equals(other.Extra);
+                ReferenceEquals(Source, other.Source) && ReferenceEquals(ArmDirections, other.ArmDirections) &&
+                Surface == other.Surface &&
+                Transform.Equals(other.Transform) && Extra.Equals(other.Extra);
             public override bool Equals(object other) => other is BustTextureKey && Equals((BustTextureKey)other);
             public override int GetHashCode()
             {
-                unchecked { return (Source.GetHashCode() * 397 ^ Transform.GetHashCode()) * 397 ^ Extra.GetHashCode(); }
+                unchecked
+                {
+                    var textureHash = Source.GetHashCode() * 397 ^
+                        (ReferenceEquals(ArmDirections, null) ? 0 : ArmDirections.GetHashCode());
+                    return ((textureHash * 397 ^ Transform.GetHashCode()) * 397 ^ Extra.GetHashCode()) * 397 ^ Surface.GetHashCode();
+                }
             }
         }
 
@@ -64,41 +76,50 @@ namespace BodyCum
             var frame = Time.frameCount;
             SuppressNativeClothes(frame);
             foreach (var stage in _colors.NativeSkinStages)
-                stage.Apply(PrepareRenderMaterial(stage.Renderer, stage.Index, stage.Source, frame));
-            foreach (var layer in _colors.SkinLayers)
             {
+                var copy = PrepareRenderMaterial(stage.Renderer, stage.Index, stage.Source, frame);
+                stage.Apply(copy);
+                if (stage.ArmDirections && copy.HasProperty(BodyLiquidTexture))
+                    BindPatternAtlas(copy, copy.GetTexture(BodyLiquidTexture), GetLiquidTransform(copy, BodyLiquidTexture),
+                        Vector4.zero, stage.ArmDirections, frame);
+            }
+            for (var i = 0; i < _colors.SkinLayers.Count; i++)
+            {
+                var layer = _colors.SkinLayers[i];
+                if (layer.ArmDirections)
+                {
+                    layer.OrientedPattern = GetBustAtlas(layer.Pattern, layer.PatternTransform, Vector4.zero, layer.ArmDirections, frame);
+                    _colors.SkinLayers[i] = layer;
+                }
                 var p = layer.FaceAndBelly;
                 var source = layer.Source;
-                var extra = new Vector4(p.z, p.w, layer.InnerBustGain.x, layer.InnerBustGain.y);
-                if (extra == Vector4.zero || layer.BodyTiers.x <= 0f ||
+                var extra = layer.BodyTiers.x > 0f ? new Vector4(p.z, p.w, layer.InnerBustGain.x, layer.InnerBustGain.y) : Vector4.zero;
+                if ((!layer.OrientedPattern && extra == Vector4.zero) ||
                     !source || !source.HasProperty("_liquidftop") || !source.HasProperty(BodyLiquidTexture) ||
-                    !source.GetTexture(BodyLiquidTexture) || !source.HasProperty("_liquidmask")) continue;
-                if (!_bustBakeTried)
-                {
-                    _bustBakeTried = true;
-                    var shader = JuiceProjectionShader.Load(_log, BakeResource, "assets/bodycum/bust_pattern_bake.shader", "Hidden/BodyCum/BustPatternBake");
-                    if (shader) _bustBake = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
-                }
-                if (!_bustBake) break;
-                var pattern = GetBustAtlas(layer.Pattern, layer.PatternTransform, extra, frame);
-                if (!pattern) continue;
-                Texture normal = source.HasProperty(NormalTexture) ? source.GetTexture(NormalTexture) : null;
-                RenderTexture warpedNormal = null;
-                if (normal)
-                {
-                    var tiling = source.HasProperty(NativeTiling) ? source.GetVector(NativeTiling) : new Vector4(0, 0, 1, 1);
-                    var st = source.GetTextureScale(NormalTexture);
-                    var offset = source.GetTextureOffset(NormalTexture);
-                    var transform = new Vector4(st.x * tiling.z, st.y * tiling.w, offset.x + st.x * tiling.x, offset.y + st.y * tiling.y);
-                    warpedNormal = GetBustAtlas(normal, transform, extra, frame);
-                    if (!warpedNormal) continue;
-                }
+                    !source.GetTexture(BodyLiquidTexture) || !source.HasProperty(LiquidMask)) continue;
                 var copy = PrepareRenderMaterial(layer.Renderer, layer.Index, source, frame);
-                if (source.HasProperty(NativeTiling)) copy.SetVector(NativeTiling, new Vector4(0, 0, 1, 1));
-                SetRawAtlas(copy, BodyLiquidTexture, pattern);
-                if (warpedNormal) SetRawAtlas(copy, NormalTexture, warpedNormal);
+                BindPatternAtlas(copy, layer.Pattern, layer.PatternTransform, extra, layer.ArmDirections, frame);
+                if (layer.OrientedPattern)
+                {
+                    copy.SetTexture(LiquidMask, layer.Mask);
+                    copy.SetTextureScale(LiquidMask, new Vector2(layer.MaskTransform.x, layer.MaskTransform.y));
+                    copy.SetTextureOffset(LiquidMask, new Vector2(layer.MaskTransform.z, layer.MaskTransform.w));
+                }
             }
             TrimNativeLayerResources(frame);
+        }
+
+        private void BindPatternAtlas(Material target, Texture source, Vector4 transform, Vector4 extra,
+            Texture2D arms, int frame)
+        {
+            var pattern = GetBustAtlas(source, transform, extra, arms, frame);
+            if (!pattern) return;
+            var normal = target.HasProperty(NormalTexture) ? target.GetTexture(NormalTexture) : null;
+            var bakedNormal = normal ? GetBustAtlas(normal, GetLiquidTransform(target, NormalTexture), extra, arms, frame) : null;
+            if (normal && !bakedNormal) return;
+            if (target.HasProperty(NativeTiling)) target.SetVector(NativeTiling, new Vector4(0, 0, 1, 1));
+            SetRawAtlas(target, BodyLiquidTexture, pattern);
+            if (bakedNormal) SetRawAtlas(target, NormalTexture, bakedNormal);
         }
 
         private Material PrepareRenderMaterial(Renderer renderer, int index, Material source, int frame)
@@ -129,10 +150,34 @@ namespace BodyCum
             material.SetTextureOffset(property, Vector2.zero);
         }
 
-        private RenderTexture GetBustAtlas(Texture source, Vector4 transform, Vector4 extra, int frame)
+        private static Vector4 GetLiquidTransform(Material material, string property)
+        {
+            var scale = material.GetTextureScale(property);
+            var offset = material.GetTextureOffset(property);
+            var tiling = material.HasProperty(NativeTiling) ? material.GetVector(NativeTiling) : new Vector4(0, 0, 1, 1);
+            return new Vector4(scale.x * tiling.z, scale.y * tiling.w,
+                offset.x + scale.x * tiling.x, offset.y + scale.y * tiling.y);
+        }
+
+        internal RenderTexture GetSurfacePatternAtlas(Texture source, Texture2D directions, int frame) =>
+            GetBustAtlas(source, SkinLimbMasks.DefaultTransform, Vector4.zero, directions, frame, surface: true);
+
+        private RenderTexture GetBustAtlas(Texture source, Vector4 transform, Vector4 extra, Texture2D arms, int frame,
+            bool surface = false)
         {
             if (!source || source.dimension != UnityEngine.Rendering.TextureDimension.Tex2D) return null;
-            var key = new BustTextureKey { Source = source, Transform = transform, Extra = extra };
+            if (!_bustBakeTried)
+            {
+                _bustBakeTried = true;
+                var shader = JuiceProjectionShader.Load(_log, BakeResource, "assets/bodycum/bust_pattern_bake.shader", "Hidden/BodyCum/BustPatternBake");
+                if (shader) _bustBake = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
+            }
+            if (!_bustBake) return null;
+            var key = new BustTextureKey
+            {
+                Source = source, Transform = transform, Extra = extra, ArmDirections = arms,
+                Surface = surface
+            };
             if (_bustAtlases.TryGetValue(key, out var cached) && cached.Texture && cached.Texture.IsCreated())
             {
                 cached.LastFrame = frame;
@@ -143,12 +188,21 @@ namespace BodyCum
             // inputs get their own ST. This avoids changing marks on a different body part
             // that originally happened to sample the same source texel.
             var cap = Mathf.Min(SystemInfo.maxTextureSize, 4096);
-            int width = Mathf.Clamp(Mathf.CeilToInt(source.width * Mathf.Abs(transform.x)), 1, cap);
-            int height = Mathf.Clamp(Mathf.CeilToInt(source.height * Mathf.Abs(transform.y)), 1, cap);
+            float widthScale = Mathf.Abs(transform.x);
+            float heightScale = Mathf.Abs(transform.y);
+            float tileScale = surface ? 4f : arms ? BodyTileScale : 0f;
+            if (tileScale > 0f)
+            {
+                widthScale = Mathf.Ceil(widthScale * tileScale);
+                heightScale = Mathf.Ceil(heightScale * tileScale);
+            }
+            int width = Mathf.Clamp(Mathf.CeilToInt(source.width * widthScale), 1, cap);
+            int height = Mathf.Clamp(Mathf.CeilToInt(source.height * heightScale), 1, cap);
             var texture = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear)
             {
                 name = "BodyCum body-space liquid", hideFlags = HideFlags.HideAndDontSave,
-                filterMode = source.filterMode, wrapMode = TextureWrapMode.Clamp, anisoLevel = source.anisoLevel,
+                filterMode = source.filterMode, wrapMode = surface ? TextureWrapMode.Repeat : TextureWrapMode.Clamp,
+                anisoLevel = source.anisoLevel,
                 useMipMap = true, autoGenerateMips = true
             };
             var active = RenderTexture.active;
@@ -159,7 +213,9 @@ namespace BodyCum
                 GL.sRGBWrite = false;
                 _bustBake.SetVector("_BustBakeScale", extra);
                 _bustBake.SetVector("_BustBakeTransform", transform);
+                _bustBake.SetVector("_BustBakeLayout", new Vector4(tileScale, surface ? 1f : 0f, 0f, 0f));
                 _bustBake.SetTexture("_BustBakeSource", source);
+                _bustBake.SetTexture("_BustBakeArms", arms ? arms : Texture2D.blackTexture);
                 Graphics.Blit(null, texture, _bustBake, 0);
             }
             catch
@@ -236,7 +292,8 @@ namespace BodyCum
             foreach (var renderer in _oldMaterialRenderers) _renderMaterialCopies.Remove(renderer);
             _oldMaterialRenderers.Clear();
             foreach (var pair in _bustAtlases)
-                if (pair.Value.LastFrame != frame)
+                // Hair draws in camera callbacks, after this frame's native layers are prepared.
+                if (frame < 0 || !pair.Key.Source || frame - pair.Value.LastFrame > (pair.Key.Surface ? 120 : 0))
                 {
                     ReleaseBustAtlas(pair.Value.Texture);
                     _oldBustAtlases.Add(pair.Key);

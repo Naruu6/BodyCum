@@ -106,7 +106,7 @@ namespace BodyCum
                 {
                     var profile = HairJuiceProfile.Deserialize(hairData, false);
                     if (profile != null)
-                        hair.RestoreAccessoryProfile(character, profile);
+                        hair.Set(character, profile);
                 }
                 if (data.data.TryGetValue(RegularHairKey(entry.Key), out value) && value is byte[] regularHairData)
                 {

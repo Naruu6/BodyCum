@@ -16,8 +16,11 @@ namespace BodyCum
         private readonly ManualLogSource _log;
         private readonly XukmiTessProjection _xukmi;
         private readonly JuiceDrawMaterials _materials = new JuiceDrawMaterials();
+        private readonly EyeJuiceMask _eyes = new EyeJuiceMask();
         private Shader _skinShader;
         private bool _attemptedSkinShader;
+        private Shader _kksSkinShader;
+        private bool _attemptedKksSkinShader;
 
         internal SkinJuiceRenderer(CustomJuiceColor colors, ManualLogSource log)
         {
@@ -26,17 +29,31 @@ namespace BodyCum
             _xukmi = new XukmiTessProjection(log);
         }
 
-        internal void Trim(int frame) => _materials.Trim(frame);
-        internal void Release() => _materials.Release();
+        internal void Trim(int frame)
+        {
+            _materials.Trim(frame);
+            _eyes.Trim(frame);
+        }
 
-        internal bool Record(Camera camera, JuiceCameraBuffers buffers, ref CommandBuffer buffer, int frame)
+        internal void Release()
+        {
+            _materials.Release();
+            _eyes.Release();
+        }
+
+        internal bool Record(Camera camera, JuiceCameraBuffers buffers, ref CommandBuffer buffer, int frame, bool face)
         {
             if (_colors.SkinLayers.Count == 0 || !EnsureSkinShader())
                 return false;
 
             var drawn = false;
+            Studio.OCIChar eyeOwner = null;
+            var eyeTarget = false;
+            var eyeExclusion = false;
             foreach (var layer in _colors.SkinLayers)
             {
+                if (layer.Face != face)
+                    continue;
                 var renderer = layer.Renderer;
                 if (!renderer || !renderer.enabled || !renderer.gameObject.activeInHierarchy ||
                     (camera.cullingMask & (1 << renderer.gameObject.layer)) == 0 ||
@@ -47,15 +64,20 @@ namespace BodyCum
                 if (!mesh || layer.Index >= mesh.subMeshCount)
                     continue;
                 var tess = _xukmi.For(layer.Source);
-                var material = _materials.Get(tess ? tess : _skinShader, renderer, layer.Index, frame);
+                var kksSkin = layer.Source.shader.name == "Koikano/main_skin";
+                var shader = tess ? tess : kksSkin ? GetKksSkinShader() : _skinShader;
+                if (!shader)
+                    continue;
+                var material = _materials.Get(shader, renderer, layer.Index, frame);
                 material.SetVector(ProjectionX, layer.BodyTiers);
                 material.SetVector(ProjectionY, layer.FaceAndBelly);
                 material.SetVector(InnerBustGain, new Vector4(layer.InnerBustGain.x, layer.InnerBustGain.y, 0f, 0f));
-                SetSkinTexture(material, PatternTexture, layer.Pattern, layer.PatternTransform);
+                SetSkinTexture(material, PatternTexture, layer.OrientedPattern ? (Texture)layer.OrientedPattern : layer.Pattern,
+                    layer.OrientedPattern ? SkinLimbMasks.DefaultTransform : layer.PatternTransform);
                 SetSkinTexture(material, SkinMaskTexture, layer.Mask, layer.MaskTransform);
-                if (XukmiTessProjection.IsSkinPlus(layer.Source))
+                if (kksSkin || XukmiTessProjection.IsSkinPlus(layer.Source))
                 {
-                    SetXukmiSkinSource(material, layer.Source, layer.Color, layer.Density);
+                    SetChannelCutoutSkinSource(material, layer.Source, layer.Color, layer.Density, kksSkin);
                     if (tess)
                         XukmiTessProjection.BindGeometry(material, layer.Source);
                 }
@@ -69,8 +91,24 @@ namespace BodyCum
                 }
 
                 buffer = buffer ?? buffers.Create(camera);
+                if (face && eyeOwner != layer.Actor)
+                {
+                    eyeOwner = layer.Actor;
+                    eyeExclusion = _eyes.Record(camera, buffer, eyeOwner, _skinShader, frame, ref eyeTarget);
+                }
+                if (eyeExclusion)
+                {
+                    var parameters = material.GetVector(JuiceParameters);
+                    parameters.x = 1f;
+                    material.SetVector(JuiceParameters, parameters);
+                }
                 buffer.DrawRenderer(renderer, material, layer.Index, 0);
                 drawn = true;
+            }
+            if (eyeTarget)
+            {
+                buffer.SetGlobalTexture(EyeJuiceMask.Texture, Texture2D.blackTexture);
+                buffer.ReleaseTemporaryRT(EyeJuiceMask.Texture);
             }
             return drawn;
         }
@@ -80,6 +118,17 @@ namespace BodyCum
             material.SetTexture(name, texture);
             material.SetTextureScale(name, new Vector2(transform.x, transform.y));
             material.SetTextureOffset(name, new Vector2(transform.z, transform.w));
+        }
+
+        private Shader GetKksSkinShader()
+        {
+            if (!_attemptedKksSkinShader)
+            {
+                _attemptedKksSkinShader = true;
+                _kksSkinShader = JuiceProjectionShader.Load(_log, "BodyCum.Resources.CustomJuiceColor.KksSkin.bundle",
+                    "assets/skineffects/bodycum_kks_skin.shader", "SkinEffects/BodyCum KKS Skin Projection");
+            }
+            return _kksSkinShader;
         }
 
         private bool EnsureSkinShader()

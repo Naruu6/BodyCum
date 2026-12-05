@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
-    [string]$GamePath = 'C:\Koikatsu',
+    [Parameter(Mandatory = $true)]
+    [string]$GamePath,
     [string]$RoslynPath,
     [string]$FrameworkCompilerPath = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319\csc.exe',
     [string]$OutputDirectory = (Join-Path $PSScriptRoot 'bin')
