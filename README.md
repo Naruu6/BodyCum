@@ -2,16 +2,25 @@
 
 ![BodyCum title in white Gorvex lettering](docs/images/bodycum-cover.png)
 
-BodyCum adds extra controls to **Status → Juices** in Koikatsu CharaStudio. Set the color, opacity, density, and brightness for each character, then pick which hair, accessories, and clothes get the effect.
+BodyCum adds extra controls to **Status → Juices** in CharaStudio. Set the color, opacity, density, and brightness for each character, then pick which hair, accessories, and clothes get the effect.
 
-## Get started
+## Downloads
 
-1. Close CharaStudio and get `BodyCum.dll` from the [latest release](https://github.com/Naruu6/BodyCum/releases/latest).
+| Game | Release | Plugin |
+| --- | --- | --- |
+| Koikatsu (KK) | [BodyCum 1.0.1](https://github.com/Naruu6/BodyCum/releases/tag/v1.0.1) | [BodyCum.dll](https://github.com/Naruu6/BodyCum/releases/download/v1.0.1/BodyCum.dll) |
+| Koikatsu Sunshine (KKS) | [KKS BodyCum 1](https://github.com/Naruu6/BodyCum/releases/tag/kks-v1.0.0) | [KKS_BodyCum.dll](https://github.com/Naruu6/BodyCum/releases/download/kks-v1.0.0/KKS_BodyCum.dll) |
+
+## Get started on Koikatsu (KK)
+
+1. Close CharaStudio and download `BodyCum.dll` for KK.
 2. Put it in `BepInEx/plugins` under your Koikatsu folder.
 3. Open CharaStudio and select the character you want to edit.
 4. Open **Status → Juices** and use **BodyCum** to turn the effect on or off for that character.
 
 You'll need Windows, Direct3D 11, BepInEx 5, KKAPI 1.42.1 or later, and Extended Save. See the [installation guide](docs/INSTALL.md) for links and setup.
+
+For Sunshine, follow the [KKS installation guide](https://github.com/Naruu6/BodyCum/blob/kks-v1.0.0/docs/INSTALL.md).
 
 ## In Studio
 
