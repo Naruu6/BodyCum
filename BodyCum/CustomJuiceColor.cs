@@ -29,7 +29,6 @@ namespace BodyCum
         private readonly int _densityId = Shader.PropertyToID("_SkinEffectsJuiceDensity");
         private readonly int _bustWarpId = Shader.PropertyToID("_BodyCumBustWarp");
         private readonly int _maskId = Shader.PropertyToID("_liquidmask");
-        private readonly int _faceId = Shader.PropertyToID("_liquidface");
         private readonly int _frontTopId = Shader.PropertyToID("_liquidftop");
         private readonly int _frontBottomId = Shader.PropertyToID("_liquidfbot");
         private readonly int _backTopId = Shader.PropertyToID("_liquidbtop");
@@ -89,14 +88,13 @@ namespace BodyCum
                     new AcceptableValueRange<int>(0, 100)));
             _brightness = config.Bind(Section, "Juice Brightness", 100,
                 new ConfigDescription("Brightness as a percentage.", new AcceptableValueRange<int>(0, 200)));
-            UpdateLegacyDefaults(config);
             _color.SettingChanged += SettingsChanged;
             _opacity.SettingChanged += SettingsChanged;
             _density.SettingChanged += SettingsChanged;
             _brightness.SettingChanged += SettingsChanged;
         }
 
-        private void UpdateLegacyDefaults(ConfigFile config)
+        internal void UpdateLegacyDefaults(ConfigFile config)
         {
             var migrated = config.Bind("Compatibility", "White Defaults Applied", false,
                 "Tracks the one-time update of the original Sunshine color defaults.");
@@ -218,8 +216,8 @@ namespace BodyCum
         internal bool IsCustomMaterial(Material material) =>
             _materials.TryGetValue(material, out var applied) && material.shader == applied.Replacement;
 
-        private bool ApplyIfActive(Material material, bool face, int frame, Vector4 color, float density,
-            byte bellyLevel = 0, Vector4 bustExtra = default(Vector4), bool forceActive = false)
+        private bool TryApplyBodyShader(Material material, int frame, Vector4 color, float density,
+            byte bellyLevel, Vector4 bustExtra, bool forceActive)
         {
             if (!material || !material.HasProperty(_maskId) || !material.GetTexture(_maskId))
                 return false;
@@ -228,9 +226,9 @@ namespace BodyCum
             if (!current)
                 return false;
 
-            var active = forceActive || bellyLevel != 0 || (face ? IsActive(material, _faceId) :
-                IsActive(material, _frontTopId) || IsActive(material, _frontBottomId) ||
-                IsActive(material, _backTopId) || IsActive(material, _backBottomId));
+            var active = forceActive || bellyLevel != 0 || IsActive(material, _frontTopId) ||
+                IsActive(material, _frontBottomId) || IsActive(material, _backTopId) ||
+                IsActive(material, _backBottomId);
             if (!active)
                 return false;
 
@@ -288,7 +286,7 @@ namespace BodyCum
             _bodyClones.Clear();
             _skinSlots.Clear();
             _materialOwners.Clear();
-            _sharedMaterials.Clear();
+            _projectionOnlyMaterials.Clear();
             SkinLayers.Clear();
         }
 

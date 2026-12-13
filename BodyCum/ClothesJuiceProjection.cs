@@ -39,7 +39,7 @@ namespace BodyCum
             }
         }
 
-        private bool RecordClothes(Camera camera, ref CommandBuffer buffer, int frame)
+        private bool ProcessClothes(Camera camera, ref CommandBuffer buffer, int frame, bool prepareOnly)
         {
             var drawn = false;
             foreach (var entry in _clothesProfiles)
@@ -78,9 +78,10 @@ namespace BodyCum
                     var pattern = bodyPattern;
                     pattern.Scale *= span / ClothesPatternSpan;
                     pattern.Offset += (bodyPattern.Scale - pattern.Scale) * .5f;
-                    buffer = buffer ?? _cameraBuffers.Create(camera);
+                    if (!prepareOnly)
+                        buffer = buffer ?? _cameraBuffers.Create(camera);
                     bool underwear = slot == (int)ChaFileDefine.ClothesKind.bra || slot == (int)ChaFileDefine.ClothesKind.shorts;
-                    drawn |= RecordSlot(buffer, camera, entry.Key, root, bodyRoot, slotKey, projection, pattern, color, profile.Level,
+                    drawn |= ProcessSlot(buffer, camera, entry.Key, root, bodyRoot, slotKey, projection, pattern, color, profile.Level,
                         settings.Density / 100f, frame, IncludeMaterial, underwear);
                 }
             }

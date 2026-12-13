@@ -101,8 +101,8 @@ namespace BodyCum
                 return;
             // Prime native skinned geometry before visibility/culling, then verify the final pose
             // again immediately before drawing. The pose stamp reuses identical work between hooks.
-            Camera.onPreCull += OnCamera;
-            Camera.onPreRender += OnCamera;
+            Camera.onPreCull += PrepareCameraGeometry;
+            Camera.onPreRender += RecordCamera;
             Camera.onPreRender += _native.BeginMaterialOverrides;
             Camera.onPostRender += _native.EndMaterialOverrides;
             _subscribed = true;
@@ -112,8 +112,8 @@ namespace BodyCum
         {
             if (_subscribed)
             {
-                Camera.onPreCull -= OnCamera;
-                Camera.onPreRender -= OnCamera;
+                Camera.onPreCull -= PrepareCameraGeometry;
+                Camera.onPreRender -= RecordCamera;
                 Camera.onPreRender -= _native.BeginMaterialOverrides;
                 Camera.onPostRender -= _native.EndMaterialOverrides;
             }
@@ -161,7 +161,7 @@ namespace BodyCum
             return info != null && slot < info.Length && info[slot] != null ? info[slot] : root.GetComponent<ListInfoComponent>()?.data;
         }
 
-        private void OnCamera(Camera camera)
+        private void PrepareCameraGeometry(Camera camera)
         {
             if (!camera || camera.cameraType != CameraType.Game)
                 return;
@@ -170,22 +170,39 @@ namespace BodyCum
             if (frame >= _nextCleanup)
                 Cleanup(frame);
 
+            CommandBuffer buffer = null;
+            ProcessSurfaceSlots(camera, ref buffer, frame, prepareOnly: true);
+        }
+
+        private void RecordCamera(Camera camera)
+        {
+            if (!camera || camera.cameraType != CameraType.Game)
+                return;
+
+            var frame = Time.frameCount;
+
             var face = _faceBuffers.Begin(camera);
             if (!_skin.Record(camera, _faceBuffers, ref face, frame, true) && face != null)
                 _faceBuffers.Remove(camera, face);
 
             var buffer = _cameraBuffers.Begin(camera);
-            _surfaceFrustum = GeometryUtility.CalculateFrustumPlanes(camera);
             var hasDraw = _skin.Record(camera, _cameraBuffers, ref buffer, frame, false);
-            hasDraw |= RecordHairSlots(camera, ref buffer, frame, _profiles, false);
-            hasDraw |= RecordHairSlots(camera, ref buffer, frame, _regularHairProfiles, true);
-            hasDraw |= RecordClothes(camera, ref buffer, frame);
+            hasDraw |= ProcessSurfaceSlots(camera, ref buffer, frame, prepareOnly: false);
             if (buffer != null && !hasDraw)
                 _cameraBuffers.Remove(camera, buffer);
         }
 
-        private bool RecordHairSlots(Camera camera, ref CommandBuffer buffer, int frame,
-            Dictionary<OCIChar, HairJuiceProfile> profiles, bool regularHair)
+        private bool ProcessSurfaceSlots(Camera camera, ref CommandBuffer buffer, int frame, bool prepareOnly)
+        {
+            _surfaceFrustum = GeometryUtility.CalculateFrustumPlanes(camera);
+            var drawn = ProcessHairSlots(camera, ref buffer, frame, _profiles, false, prepareOnly);
+            drawn |= ProcessHairSlots(camera, ref buffer, frame, _regularHairProfiles, true, prepareOnly);
+            drawn |= ProcessClothes(camera, ref buffer, frame, prepareOnly);
+            return drawn;
+        }
+
+        private bool ProcessHairSlots(Camera camera, ref CommandBuffer buffer, int frame,
+            Dictionary<OCIChar, HairJuiceProfile> profiles, bool regularHair, bool prepareOnly)
         {
             var hasDraw = false;
             foreach (var entry in profiles)
@@ -193,7 +210,7 @@ namespace BodyCum
                 var character = entry.Key.charInfo;
                 var profile = entry.Value;
                 if (!character || !character.isActiveAndEnabled || !BodyCumPlugin.IsCharacterEnabled(entry.Key) ||
-                    profile.Level == 0 || profile.Slots.Count == 0)
+                    profile.Level == 0 || !profile.HasSelectedSlots)
                     continue;
                 var settings = _colors.GetSettings(entry.Key);
                 if (settings.Opacity == 0)
@@ -221,13 +238,13 @@ namespace BodyCum
                     _slotRenderers.Add(character.objHair);
                 _strandParts.Clear();
                 _selectedAccessories.Clear();
-                foreach (var slot in profile.Slots)
+                var slotCount = (regularHair ? character.objHair : character.objAccessory)?.Length ?? 0;
+                foreach (var slot in profile.SlotsToCheck(slotCount))
                 {
-                    GameObject root;
-                    string identity;
-                    if (!TryGetHairSlot(character, slot.Key, regularHair, out root, out identity) || identity != slot.Value)
+                    if (!TryGetHairSlot(character, slot, regularHair, out var root, out var identity) ||
+                        !profile.IsSlotSelected(slot, identity, regularHair))
                         continue;
-                    var slotKey = regularHair ? RegularHairSurfaceSlotKey(slot.Key, identity) : SurfaceSlotKey(false, slot.Key, identity);
+                    var slotKey = regularHair ? RegularHairSurfaceSlotKey(slot, identity) : SurfaceSlotKey(false, slot, identity);
                     if (!root.activeInHierarchy)
                     {
                         CollectHiddenStrandParts(entry.Key, root, slotKey, frame);
@@ -241,8 +258,9 @@ namespace BodyCum
                 PrepareStrandLayout();
                 foreach (var selection in _selectedAccessories)
                 {
-                    buffer = buffer ?? _cameraBuffers.Create(camera);
-                    hasDraw |= RecordSlot(buffer, camera, entry.Key, selection.Root, head.transform,
+                    if (!prepareOnly)
+                        buffer = buffer ?? _cameraBuffers.Create(camera);
+                    hasDraw |= ProcessSlot(buffer, camera, entry.Key, selection.Root, head.transform,
                         selection.SlotKey, projection, pattern, color, profile.Level, settings.Density / 100f, frame);
                 }
                 _strandParts.Clear();
@@ -279,18 +297,15 @@ namespace BodyCum
         private static bool TryGetBodyPattern(Material source, out BodyPattern pattern)
         {
             pattern = default;
-            if (!source || !source.HasProperty(BodyLiquidTexture))
-                return false;
-
-            var texture = source.GetTexture(BodyLiquidTexture);
-            if (!texture || texture.dimension != TextureDimension.Tex2D)
+            var texture = CustomJuiceColor.ReadJuicePattern(source, out var transform, out _);
+            if (!texture)
                 return false;
 
             pattern = new BodyPattern
             {
                 Texture = texture,
-                Scale = source.GetTextureScale(BodyLiquidTexture),
-                Offset = source.GetTextureOffset(BodyLiquidTexture)
+                Scale = new Vector2(transform.x, transform.y),
+                Offset = new Vector2(transform.z, transform.w)
             };
             return true;
         }
@@ -320,7 +335,7 @@ namespace BodyCum
             return worldToHead;
         }
 
-        private bool RecordSlot(CommandBuffer buffer, Camera camera, OCIChar actor, GameObject root, Transform anchor,
+        private bool ProcessSlot(CommandBuffer buffer, Camera camera, OCIChar actor, GameObject root, Transform anchor,
             string slotKey, Matrix4x4 projection,
             BodyPattern pattern, Vector4 color, int level, float density, int frame,
             Func<Material, bool> includeMaterial = null, bool underwear = false)
@@ -359,6 +374,9 @@ namespace BodyCum
                     continue;
                 if (adaptiveHair && surface.StrandGroup != null && !SameStrandShaders(surface, sources))
                     surface.StrandGroup = null;
+                // Pre-cull primes the geometry. Only pre-render binds draw materials and records commands.
+                if (buffer == null)
+                    continue;
                 var hasStrandOffsets = adaptiveHair && !pendingPlacement && surface.StrandCoordinates != null && repeats;
                 var drawProjection = pendingPlacement
                     ? projection * anchor.worldToLocalMatrix

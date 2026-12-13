@@ -8,7 +8,9 @@ KKS BodyCum runs on Koikatsu Sunshine CharaStudio with [BepInEx](https://github.
 
 ## Shaders and artwork
 
-The DLL embeds shader data derived from Koikatsu and [nHaruka's KKUTS v2.3](https://ux.getuploader.com/nHaruka_KK/download/150). The redistribution terms for those builds are unverified. See [Rendering resources](docs/ASSET-PROVENANCE.md) for the exact files and their sources.
+The DLL embeds shader data derived from Koikatsu and nHaruka's KKUTS 2.5.1B. The redistribution terms for those builds are unverified. See [Rendering resources](docs/ASSET-PROVENANCE.md) for the exact files and their sources.
+
+The DLL includes textures from Base Liquid Extension v1.1 by ymgpt. The mod manifest provides no redistribution terms.
 
 BodyCum also embeds vertex, hull, and domain programs from xukmi's KKShadersPlus under the [MIT license](BodyCum/Resources/KKShadersPlus-LICENSE.txt).
 

@@ -19,8 +19,7 @@ namespace BodyCum
     internal sealed class BodyCumPlugin : BaseUnityPlugin
     {
         internal const string GUID = "koikatsusunshine.bodycum";
-        internal const string Version = "1";
-        internal const string PluginVersion = Version + ".0.0";
+        internal const string PluginVersion = "1.0.2";
         private const string SkinEffectsGuid = "Marco.SkinEffects";
         private const string LegacyConfigSection = "Custom Juice Color";
         private static readonly HashSet<OCIChar> DisabledCharacters = new HashSet<OCIChar>();
@@ -62,6 +61,7 @@ namespace BodyCum
             var bodyCumKeys = ReadDefaults(Config.ConfigFilePath);
             JuiceColors = new CustomJuiceColor(Config, Log);
             ImportDefaults(bodyCumKeys);
+            JuiceColors.UpdateLegacyDefaults(Config);
             SurfaceEffects = new JuiceSurfaceEffects(JuiceColors, Log);
             _enabled = Config.Bind("General", "Enable BodyCum", true,
                 "Allow BodyCum effects and hide native clothing Juices in Studio. Turning this off restores native Juices for all characters.");
@@ -94,6 +94,7 @@ namespace BodyCum
         {
             StopEffects();
             SurfaceEffects?.Disable();
+            JuiceColors?.ReleaseBaseLiquid();
         }
 
         private void StopEffects()

@@ -5,7 +5,18 @@ struct SkinVertex {
     float2 uv : TEXCOORD0;
 };
 
-#ifdef XUKMI_TESS
+#if defined(KKUTS_TESS)
+// Match the KKUTS Tess forward domain program's packed outputs up to the world normal.
+struct SkinFragment {
+    float4 position : SV_POSITION;
+    float2 uv : TEXCOORD0;
+    float2 uv1 : TEXCOORD1;
+    float2 uv2 : TEXCOORD2;
+    float2 uv3 : TEXCOORD3;
+    float4 worldPosition : TEXCOORD4;
+    float3 worldNormal : TEXCOORD5;
+};
+#elif defined(XUKMI_TESS)
 // Match the installed forward domain program's register packing.
 struct SkinFragment {
     float4 position : SV_POSITION;

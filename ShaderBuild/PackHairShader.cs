@@ -68,7 +68,7 @@ internal static class PackHairShader
             address = "assets/bodycum/bust_pattern_bake.shader";
             bundleName = "bodycum_bust_pattern_bake";
             vectors = new[] { "_BustBakeScale", "_BustBakeTransform", "_BustBakeLayout" };
-            textures = new[] { "_BustBakeSource", "_BustBakeArms" };
+            textures = new[] { "_BustBakeSource", "_BustBakeArms", "_BustBakeArmSource" };
         }
         var vertexCode = Dxbc.Compile("#define HAIR_VERTEX\n" + sourceCode, "vs_4_0");
         var pixelCode = Dxbc.Compile(sourceCode, "ps_4_0");

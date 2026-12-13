@@ -15,6 +15,7 @@ namespace BodyCum
         private readonly CustomJuiceColor _colors;
         private readonly ManualLogSource _log;
         private readonly XukmiTessProjection _xukmi;
+        private readonly KkutsTessProjection _kkuts;
         private readonly JuiceDrawMaterials _materials = new JuiceDrawMaterials();
         private readonly EyeJuiceMask _eyes = new EyeJuiceMask();
         private Shader _skinShader;
@@ -27,6 +28,7 @@ namespace BodyCum
             _colors = colors;
             _log = log;
             _xukmi = new XukmiTessProjection(log);
+            _kkuts = new KkutsTessProjection(log);
         }
 
         internal void Trim(int frame)
@@ -63,9 +65,10 @@ namespace BodyCum
                 var mesh = SlotRenderers.GetMesh(renderer);
                 if (!mesh || layer.Index >= mesh.subMeshCount)
                     continue;
-                var tess = _xukmi.For(layer.Source);
-                var kksSkin = layer.Source.shader.name == "Koikano/main_skin";
-                var shader = tess ? tess : kksSkin ? GetKksSkinShader() : _skinShader;
+                var xukmiTess = _xukmi.For(layer.Source);
+                var kkutsTess = face ? _kkuts.For(layer.Source) : null;
+                var nativeDepth = kkutsTess || UsesNativeSkinDepth(layer.Source, face);
+                var shader = xukmiTess ? xukmiTess : kkutsTess ? kkutsTess : nativeDepth ? GetKksSkinShader() : _skinShader;
                 if (!shader)
                     continue;
                 var material = _materials.Get(shader, renderer, layer.Index, frame);
@@ -75,10 +78,10 @@ namespace BodyCum
                 SetSkinTexture(material, PatternTexture, layer.OrientedPattern ? (Texture)layer.OrientedPattern : layer.Pattern,
                     layer.OrientedPattern ? SkinLimbMasks.DefaultTransform : layer.PatternTransform);
                 SetSkinTexture(material, SkinMaskTexture, layer.Mask, layer.MaskTransform);
-                if (kksSkin || XukmiTessProjection.IsSkinPlus(layer.Source))
+                if (nativeDepth || XukmiTessProjection.IsSkinPlus(layer.Source))
                 {
-                    SetChannelCutoutSkinSource(material, layer.Source, layer.Color, layer.Density, kksSkin);
-                    if (tess)
+                    SetChannelCutoutSkinSource(material, layer.Source, layer.Color, layer.Density, nativeDepth);
+                    if (xukmiTess)
                         XukmiTessProjection.BindGeometry(material, layer.Source);
                 }
                 else
@@ -89,6 +92,8 @@ namespace BodyCum
                         layer.Source.renderQueue < (int)RenderQueue.AlphaTest)
                         material.SetVector(JuiceParameters, new Vector4(0f, layer.Density, 0f, 0f));
                 }
+                if (kkutsTess)
+                    KkutsTessProjection.BindGeometry(material, layer.Source);
 
                 buffer = buffer ?? buffers.Create(camera);
                 if (face && eyeOwner != layer.Actor)
@@ -118,6 +123,29 @@ namespace BodyCum
             material.SetTexture(name, texture);
             material.SetTextureScale(name, new Vector2(transform.x, transform.y));
             material.SetTextureOffset(name, new Vector2(transform.z, transform.w));
+        }
+
+        private static bool UsesNativeSkinDepth(Material source, bool face)
+        {
+            var name = source.shader.name;
+            if (name == "Koikano/main_skin")
+                return true;
+            if (source.renderQueue > (int)RenderQueue.GeometryLast)
+                return false;
+            switch (name)
+            {
+                case "KKUTS":
+                    return face;
+                // Match the installed skin passes that write depth with their own cutout logic.
+                case "Az/StandardSkin":
+                case "AIT/Skin True":
+                case "AIT/Skin True Face":
+                case "AIT/Skin Translucency":
+                case "AIT/Skin Translucency simple":
+                    return true;
+                default:
+                    return false;
+            }
         }
 
         private Shader GetKksSkinShader()

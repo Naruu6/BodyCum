@@ -14,20 +14,21 @@ internal static class PackXukmiTessShader
     private const string BundleName = "bodycum_xukmi_tess";
     private const long SourceId = 5090670607128786499L;
     private const long ReflectId = -8203981274456361921L;
+    private const long KkutsTessId = -3596727507477231712L;
     private static readonly string[] Vectors = PackHairShader.SkinVectors;
     private static readonly string[] Textures = PackHairShader.SkinTextures;
 
     public static int Main(string[] args)
     {
-        if (args.Length != 4)
+        if (args.Length < 4 || args.Length > 5 || (args.Length == 5 && args[4] != "--kkuts"))
         {
-            Console.Error.WriteLine("Usage: PackXukmiTessShader <SB3Utility> <Vanilla Plus bundle> <skin HLSL> <output>");
+            Console.Error.WriteLine("Usage: PackXukmiTessShader <SB3Utility> <source bundle> <skin HLSL> <output> [--kkuts]");
             return 2;
         }
         Sb3UtilityLoader.Register(args[0]);
         try
         {
-            Pack(args[1], args[2], args[3]);
+            Pack(args[1], args[2], args[3], args.Length == 5);
             return 0;
         }
         catch (Exception error)
@@ -38,30 +39,29 @@ internal static class PackXukmiTessShader
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
-    private static void Pack(string bundlePath, string hlslPath, string output)
+    private static void Pack(string bundlePath, string hlslPath, string output, bool kkuts)
     {
+        var sourceName = kkuts ? "KKUTS_Tess" : "xukmi/SkinPlusTess";
+        var shaderName = kkuts ? "Hidden/BodyCum/KkutsTessProjection" : ShaderName;
+        var address = kkuts ? "assets/bodycum/kkuts_tess_projection.shader" : Address;
+        var bundleName = kkuts ? "bodycum_kkuts_tess" : BundleName;
+        var geometryCount = kkuts ? 16 : 12;
         using (var original = new UnityParser(bundlePath))
         using (var standalone = new UnityParser(original))
         {
             if (original.Cabinet.Version != "5.6.2f1")
-                throw new InvalidDataException("Expected a Unity 5.6.2f1 Vanilla Plus bundle.");
-            Shader shader = original.Cabinet.LoadComponent(SourceId);
-            Shader reflect = original.Cabinet.LoadComponent(ReflectId);
-            if (shader == null || reflect == null || shader.m_ParsedForm.m_Name != "xukmi/SkinPlusTess" ||
-                reflect.m_ParsedForm.m_Name != "xukmi/SkinPlusTessReflect")
-                throw new InvalidDataException("Vanilla Plus Tess shaders are missing.");
+                throw new InvalidDataException("Expected a Unity 5.6.2f1 bundle for " + sourceName + ".");
+            Shader shader = original.Cabinet.LoadComponent(kkuts ? KkutsTessId : SourceId);
+            if (shader == null || shader.m_ParsedForm.m_Name != sourceName)
+                throw new InvalidDataException("Source shader is missing: " + sourceName + ".");
 
             var pass = ForwardPass(shader);
             var geometry = GeometryPrograms(pass).ToArray();
-            var reflectionPass = ForwardPass(reflect);
-            var reflectionGeometry = GeometryPrograms(reflectionPass).ToArray();
             var originalPrograms = ReadD3D11(shader);
-            var reflectPrograms = ReadD3D11(reflect);
-            if (geometry.Length != reflectionGeometry.Length ||
-                !pass.m_NameIndices.SequenceEqual(reflectionPass.m_NameIndices) ||
-                geometry.Zip(reflectionGeometry, (a, b) => Program(originalPrograms, a).SequenceEqual(Program(reflectPrograms, b)))
-                    .Any(same => !same))
-                throw new InvalidDataException("The two Tess shaders no longer share their forward geometry.");
+            if (geometry.Length != geometryCount)
+                throw new InvalidDataException("Unexpected forward geometry in " + sourceName + ".");
+            if (!kkuts)
+                VerifyReflectionGeometry(original.Cabinet, pass, geometry, originalPrograms);
 
             var programs = new List<byte[]>();
             foreach (var entry in geometry)
@@ -79,13 +79,16 @@ internal static class PackXukmiTessShader
             {
                 var template = new PackedD3D11Program(Program(originalPrograms, pixel));
                 if (template.Type != PackedD3D11Program.PixelSm50)
-                    throw new InvalidDataException("Unexpected xukmi pixel program type.");
+                    throw new InvalidDataException("Unexpected pixel program type in " + sourceName + ".");
                 var hasScreenShadows = template.HasKeyword("SHADOWS_SCREEN");
-                var code = Dxbc.Compile("#define XUKMI_TESS\n" + (hasScreenShadows ? "#define SHADOWS_SCREEN\n" : "") + hlsl);
+                var define = kkuts ? "#define KKUTS_TESS\n" : "#define XUKMI_TESS\n";
+                var code = Dxbc.Compile(define + (hasScreenShadows ? "#define SHADOWS_SCREEN\n" : "") + hlsl);
                 var listing = Dxbc.Disassemble(code);
-                if (!listing.Contains("dcl_input_ps linear v2.xy") ||
-                    !listing.Contains(hasScreenShadows ? "dcl_input_ps linear v6.xyz" : "dcl_input_ps linear v5.xyz"))
-                    throw new InvalidDataException("The BodyCum pixel inputs differ from the xukmi domain outputs.");
+                var uvInput = kkuts ? "v1.xy" : "v2.xy";
+                var normalInput = kkuts ? "v4.xyz" : hasScreenShadows ? "v6.xyz" : "v5.xyz";
+                if (!listing.Contains("dcl_input_ps linear " + uvInput) ||
+                    !listing.Contains("dcl_input_ps linear " + normalInput))
+                    throw new InvalidDataException("The BodyCum pixel inputs differ from the domain outputs of " + sourceName + ".");
 
                 var globals = pixel.m_Parameters.m_ConstantBuffers.Single(b => b.m_NameIndex == names["$Globals"]);
                 var vectorType = globals.m_VectorParams.First().m_Type;
@@ -104,8 +107,9 @@ internal static class PackXukmiTessShader
             parsed.m_SubShaders.Clear();
             parsed.m_SubShaders.Add(subShader);
             PackHairShader.SetOverlayState(pass, true);
-            pass.m_State.zTest.val = 4; // LessEqual against the original skin depth.
-            parsed.m_Name = ShaderName;
+            // KKUTS face coverage follows the native pass's diffuse and channel cutouts.
+            pass.m_State.zTest.val = kkuts ? 3 : 4; // Equal for KKUTS, LessEqual for Xukmi.
+            parsed.m_Name = shaderName;
             parsed.m_CustomEditorName = string.Empty;
             parsed.m_FallbackName = string.Empty;
             parsed.m_Dependencies.Clear();
@@ -122,17 +126,33 @@ internal static class PackXukmiTessShader
             shader.decompressedLengths.Clear();
             shader.decompressedLengths.Add((uint)blob.Length);
             standalone.Cabinet.References.Clear();
-            ShaderBundleWriter.Write(original, standalone, shader, BundleName, Address, output);
+            ShaderBundleWriter.Write(original, standalone, shader, bundleName, address, output);
         }
         using (var check = new UnityParser(output))
         {
             Shader shader = check.Cabinet.LoadComponent(ShaderBundleWriter.ShaderPathId);
             var pass = ForwardPass(shader);
-            if (shader.m_ParsedForm.m_Name != ShaderName || check.Cabinet.Bundle.m_Container.Single().Key != Address ||
-                pass.progFragment.m_SubPrograms.Count != 4 || GeometryPrograms(pass).Count() != 12)
-                throw new InvalidDataException("The xukmi BodyCum bundle did not round-trip.");
+            if (shader.m_ParsedForm.m_Name != shaderName || check.Cabinet.Bundle.m_Container.Single().Key != address ||
+                pass.progFragment.m_SubPrograms.Count != 4 || GeometryPrograms(pass).Count() != geometryCount)
+                throw new InvalidDataException("The BodyCum bundle did not round-trip: " + sourceName + ".");
         }
         Console.WriteLine("Verified " + Path.GetFullPath(output));
+    }
+
+    private static void VerifyReflectionGeometry(AssetCabinet cabinet, SerializedPass pass,
+        SerializedSubProgram[] geometry, byte[] programs)
+    {
+        Shader reflect = cabinet.LoadComponent(ReflectId);
+        if (reflect == null || reflect.m_ParsedForm.m_Name != "xukmi/SkinPlusTessReflect")
+            throw new InvalidDataException("Vanilla Plus Tess Reflect shader is missing.");
+        var reflectionPass = ForwardPass(reflect);
+        var reflectionGeometry = GeometryPrograms(reflectionPass).ToArray();
+        var reflectPrograms = ReadD3D11(reflect);
+        if (geometry.Length != reflectionGeometry.Length ||
+            !pass.m_NameIndices.SequenceEqual(reflectionPass.m_NameIndices) ||
+            geometry.Zip(reflectionGeometry, (a, b) => Program(programs, a).SequenceEqual(Program(reflectPrograms, b)))
+                .Any(same => !same))
+            throw new InvalidDataException("The two Tess shaders no longer share their forward geometry.");
     }
 
     private static SerializedPass ForwardPass(Shader shader)
@@ -153,7 +173,7 @@ internal static class PackXukmiTessShader
     private static byte[] ReadD3D11(Shader shader)
     {
         var i = shader.platforms.IndexOf(4);
-        if (i < 0) throw new InvalidDataException("Missing xukmi Direct3D 11 programs.");
+        if (i < 0) throw new InvalidDataException("Missing Direct3D 11 programs in " + shader.m_ParsedForm.m_Name + ".");
         return LZ4Codec.Decode(shader.compressedBlob, (int)shader.offsets[i], (int)shader.compressedLengths[i],
             (int)shader.decompressedLengths[i]);
     }

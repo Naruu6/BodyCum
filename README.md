@@ -10,4 +10,4 @@ KKS BodyCum adds color, opacity, density, and brightness controls to **Status 鈫
 
 See the [installation guide](docs/INSTALL.md) for requirements. For original Koikatsu, download [KK_BodyCum.dll](https://github.com/Naruu6/BodyCum/releases/download/v1.0.1/KK_BodyCum.dll).
 
-[Build guide](docs/BUILD.md) 路 [Changelog](CHANGELOG.md) 路 [Credits and licenses](THIRD-PARTY-NOTICES.md)
+[KKS 1.0.2 source](https://github.com/Naruu6/BodyCum/archive/refs/tags/kks-v1.0.2.zip) 路 [Build guide](docs/BUILD.md) 路 [Changelog](CHANGELOG.md) 路 [Credits and licenses](THIRD-PARTY-NOTICES.md)

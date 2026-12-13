@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using HarmonyLib;
 using Studio;
 using UnityEngine;
@@ -74,6 +75,7 @@ namespace BodyCum
         private HairJuiceStudioControls _hair;
         private HairJuiceStudioControls _regularHair;
         private ClothesJuiceStudioControls _clothes;
+        private readonly List<GameObject> _displayedAccessoryRoots = new List<GameObject>();
         private bool _refreshing;
 
         internal void Build(Text text, Slider slider, Button button, LayoutElement layout)
@@ -249,7 +251,27 @@ namespace BodyCum
             _hair?.Select(_character);
             _clothes?.Select(_character);
         }
-        private void Update() => RefreshPower();
+        private void Update()
+        {
+            RefreshPower();
+            var character = _character?.charInfo;
+            var roots = character ? character.objAccessory : null;
+            var count = roots?.Length ?? 0;
+            if (count == _displayedAccessoryRoots.Count)
+            {
+                var slot = 0;
+                while (slot < count && ReferenceEquals(roots[slot], _displayedAccessoryRoots[slot]))
+                    slot++;
+                if (slot == count)
+                    return;
+            }
+
+            // A card or outfit change can leave the same Studio object selected.
+            _displayedAccessoryRoots.Clear();
+            if (roots != null)
+                _displayedAccessoryRoots.AddRange(roots);
+            _hair?.Select(_character);
+        }
         private void OnDisable() => ClosePalette();
 
         private void OnDestroy()

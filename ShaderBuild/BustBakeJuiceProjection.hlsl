@@ -18,15 +18,17 @@ cbuffer Params : register(b0) {
 };
 Texture2D _BustBakeSource : register(t0);
 Texture2D _BustBakeArms : register(t1);
+Texture2D _BustBakeArmSource : register(t2);
 SamplerState bakeSampler : register(s0);
 SamplerState armsSampler : register(s1);
+SamplerState armSourceSampler : register(s2);
 
 float4 SampleRepeated(float2 uv) {
     uv = uv * _BustBakeTransform.xy + _BustBakeTransform.zw;
     return _BustBakeSource.SampleGrad(bakeSampler, frac(uv), ddx(uv), ddy(uv));
 }
 
-float4 SamplePattern(float2 uv) {
+float4 SampleBasePattern(float2 uv) {
     if (_BustBakeLayout.x <= 0)
         return _BustBakeSource.Sample(bakeSampler, uv * _BustBakeTransform.xy + _BustBakeTransform.zw);
 
@@ -38,6 +40,22 @@ float4 SamplePattern(float2 uv) {
     if (_BustBakeLayout.y > 0.0)
         return lerp(body, uv.y > .73 ? left : right, arms.x);
     return lerp(lerp(body, left, arms.x), right, arms.y);
+}
+
+float4 SamplePattern(float2 uv) {
+    float4 original = SampleBasePattern(uv);
+    if (_BustBakeLayout.z <= 0.0)
+        return original;
+
+    // The blue channel identifies arms and ankles on the skinned mesh. Use the authored
+    // KK atlas only here, retaining the Sunshine inputs on the rest of the body.
+    float armCoverage = _BustBakeArms.Sample(armsSampler, uv).b;
+    float2 armUv = uv * (_BustBakeLayout.w > 0.0 ? 1.0 : .98);
+    float2 armDx = ddx(armUv);
+    float2 armDy = ddy(armUv);
+    if (armCoverage <= 0.0)
+        return original;
+    return lerp(original, _BustBakeArmSource.SampleGrad(armSourceSampler, armUv, armDx, armDy), armCoverage);
 }
 
 float4 main(BakeFragment input) : SV_Target {
