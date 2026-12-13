@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3
+
+- Semen effects applied to accessories are now retained when switching outfits or characters and appear immediately upon loading.
+
 ## 1.0.1
 
 - Restored clear body effects on xukmi Skin Plus, Skin Plus Reflect, Skin Plus Tess, and Skin Plus Tess Reflect. The effect keeps the selected color and strengthens the centers of the marks. It follows the skin shader's active clothing cutouts.
