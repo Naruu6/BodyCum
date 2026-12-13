@@ -1,5 +1,9 @@
 # KKS BodyCum changelog
 
+## 1.0.2
+
+- Semen effects applied to accessories are now retained when switching outfits or characters and appear immediately upon loading.
+
 ## 1
 
 - Uses Sunshine's own Juices textures and aligns the pattern with both arms as in the Koikatsu reference.
