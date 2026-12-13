@@ -11,7 +11,8 @@ namespace BodyCum
             if (!character)
                 return false;
 
-            var any = false;
+            var accessories = Get(actor);
+            var any = accessories?.AllAccessories == true;
             var complete = true;
             for (var group = 0; group < 2; group++)
             {
@@ -23,8 +24,7 @@ namespace BodyCum
                     if (!TryGetHairSlot(character, slot, regularHair, out _, out var identity))
                         continue;
                     any = true;
-                    if (hair == null || hair.Level == 0 ||
-                        !hair.Slots.TryGetValue(slot, out var selected) || selected != identity)
+                    if (hair == null || hair.Level == 0 || !hair.IsSlotSelected(slot, identity, regularHair))
                         complete = false;
                 }
             }
@@ -39,8 +39,9 @@ namespace BodyCum
                     complete = false;
             }
 
-            allSelected = any && complete;
-            return any;
+            var accessoryCount = character.objAccessory?.Length ?? 0;
+            allSelected = any && complete && (accessoryCount == 0 || accessories?.AllAccessories == true);
+            return any || accessoryCount > 0;
         }
 
         internal void SetAllSlots(OCIChar actor, bool enabled)
@@ -49,29 +50,25 @@ namespace BodyCum
             if (!character)
                 return;
 
-            // Only change selection and enable an OFF tier when selecting its first valid slot.
-            // Keep the existing transforms and surface references on both paths.
+            // Changing selection keeps the existing transforms and surface references.
             if (!enabled)
             {
-                Get(actor)?.Slots.Clear();
+                Get(actor)?.SetAllAccessories(false);
                 GetHairProfile(actor, true)?.Slots.Clear();
                 GetClothes(actor)?.Slots.Clear();
                 return;
             }
 
-            for (var group = 0; group < 2; group++)
+            Edit(actor).SetAllAccessories(true);
+            var hairCount = character.objHair?.Length ?? 0;
+            for (var slot = 0; slot < hairCount; slot++)
             {
-                var regularHair = group == 1;
-                var count = (regularHair ? character.objHair : character.objAccessory)?.Length ?? 0;
-                for (var slot = 0; slot < count; slot++)
-                {
-                    if (!TryGetHairSlot(character, slot, regularHair, out _, out var identity))
-                        continue;
-                    var profile = EditHairProfile(actor, regularHair);
-                    profile.Slots[slot] = identity;
-                    if (profile.Level == 0)
-                        profile.Level = 1;
-                }
+                if (!TryGetHairSlot(character, slot, true, out _, out var identity))
+                    continue;
+                var profile = EditHairProfile(actor, true);
+                profile.SetSlotSelected(slot, identity, true, true);
+                if (profile.Level == 0)
+                    profile.Level = 1;
             }
 
             for (var slot = 0; slot < ClothesJuiceParts.SlotCount; slot++)

@@ -56,9 +56,11 @@ namespace BodyCum
 
         internal void RestoreAccessoryProfile(OCIChar actor, HairJuiceProfile profile)
         {
-            foreach (var slot in profile.Slots)
+            var character = actor.charInfo;
+            var count = character ? character.objAccessory?.Length ?? 0 : 0;
+            foreach (var slot in profile.SlotsToCheck(count))
             {
-                if (!TryGetAccessory(actor.charInfo, slot.Key, out var root, out var identity) || identity != slot.Value)
+                if (!profile.IsSlotSelected(slot, null, false) || !TryGetAccessory(character, slot, out var root, out _))
                     continue;
                 if (profile.RestoredAccessoryRoots == null)
                     profile.RestoredAccessoryRoots = new HashSet<Transform>();
@@ -200,7 +202,7 @@ namespace BodyCum
                 var character = entry.Key.charInfo;
                 var profile = entry.Value;
                 if (!character || !character.isActiveAndEnabled || !BodyCumPlugin.IsCharacterEnabled(entry.Key) ||
-                    profile.Level == 0 || profile.Slots.Count == 0)
+                    profile.Level == 0 || !profile.HasSelectedSlots)
                     continue;
                 var settings = _colors.GetSettings(entry.Key);
                 if (settings.Opacity == 0)
@@ -229,13 +231,13 @@ namespace BodyCum
                 _strandParts.Clear();
                 _selectedAccessories.Clear();
                 var placementReady = true;
-                foreach (var slot in profile.Slots)
+                var slotCount = (regularHair ? character.objHair : character.objAccessory)?.Length ?? 0;
+                foreach (var slot in profile.SlotsToCheck(slotCount))
                 {
-                    GameObject root;
-                    string identity;
-                    if (!TryGetHairSlot(character, slot.Key, regularHair, out root, out identity) || identity != slot.Value)
+                    if (!TryGetHairSlot(character, slot, regularHair, out var root, out var identity) ||
+                        !profile.IsSlotSelected(slot, identity, regularHair))
                         continue;
-                    var slotKey = regularHair ? RegularHairSurfaceSlotKey(slot.Key, identity) : SurfaceSlotKey(false, slot.Key, identity);
+                    var slotKey = regularHair ? RegularHairSurfaceSlotKey(slot, identity) : SurfaceSlotKey(false, slot, identity);
                     if (!root.activeInHierarchy)
                     {
                         CollectHiddenStrandParts(entry.Key, root, slotKey, frame);

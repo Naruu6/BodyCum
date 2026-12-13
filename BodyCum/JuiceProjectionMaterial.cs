@@ -14,7 +14,8 @@ namespace BodyCum
         HairSurface = 1 << 2,
         CorrectPatternDirection = 1 << 3,
         AdaptiveProjection = 1 << 4,
-        XukmiSkinCutout = 1 << 5
+        XukmiSkinCutout = 1 << 5,
+        EyeMaskWriter = 1 << 6
     }
 
     internal struct BodyPattern
@@ -91,6 +92,15 @@ namespace BodyCum
             material.SetVector(JuiceColor, color);
             material.SetVector(JuiceParameters, new Vector4(0f, density, (float)ProjectionFlags.XukmiSkinCutout, 0f));
             material.SetVector(AlphaParameters, new Vector4(source.GetFloat("_alpha_a"), source.GetFloat("_alpha_b"), 0f, 0f));
+        }
+
+        internal static bool SetEyeMaskWriter(Material material, Material source, bool requireTexture)
+        {
+            var texture = CopyTexture(material, MainTexture, source, source.HasProperty("_MainTex") ? "_MainTex" : "_BaseMap");
+            if (requireTexture && !texture)
+                return false;
+            material.SetVector(JuiceParameters, new Vector4(0f, 0f, (float)ProjectionFlags.EyeMaskWriter, 0f));
+            return true;
         }
 
         private static Texture CopyTexture(Material destination, string target, Material source, string property)

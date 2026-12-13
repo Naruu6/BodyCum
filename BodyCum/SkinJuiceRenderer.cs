@@ -16,6 +16,7 @@ namespace BodyCum
         private readonly ManualLogSource _log;
         private readonly XukmiTessProjection _xukmi;
         private readonly JuiceDrawMaterials _materials = new JuiceDrawMaterials();
+        private readonly EyeJuiceMask _eyes = new EyeJuiceMask();
         private Shader _skinShader;
         private bool _attemptedSkinShader;
 
@@ -26,8 +27,17 @@ namespace BodyCum
             _xukmi = new XukmiTessProjection(log);
         }
 
-        internal void Trim(int frame) => _materials.Trim(frame);
-        internal void Release() => _materials.Release();
+        internal void Trim(int frame)
+        {
+            _materials.Trim(frame);
+            _eyes.Trim(frame);
+        }
+
+        internal void Release()
+        {
+            _materials.Release();
+            _eyes.Release();
+        }
 
         internal bool Record(Camera camera, JuiceCameraBuffers buffers, ref CommandBuffer buffer, int frame)
         {
@@ -35,6 +45,9 @@ namespace BodyCum
                 return false;
 
             var drawn = false;
+            Studio.OCIChar eyeOwner = null;
+            var eyeTarget = false;
+            var excludeEyes = false;
             foreach (var layer in _colors.SkinLayers)
             {
                 var renderer = layer.Renderer;
@@ -69,8 +82,27 @@ namespace BodyCum
                 }
 
                 buffer = buffer ?? buffers.Create(camera);
+                if (layer.Face)
+                {
+                    if (eyeOwner != layer.Actor)
+                    {
+                        eyeOwner = layer.Actor;
+                        excludeEyes = _eyes.Record(camera, buffer, eyeOwner, _skinShader, frame, ref eyeTarget);
+                    }
+                    if (excludeEyes)
+                    {
+                        var parameters = material.GetVector(JuiceParameters);
+                        parameters.x = 1f;
+                        material.SetVector(JuiceParameters, parameters);
+                    }
+                }
                 buffer.DrawRenderer(renderer, material, layer.Index, 0);
                 drawn = true;
+            }
+            if (eyeTarget)
+            {
+                buffer.SetGlobalTexture(EyeJuiceMask.Texture, Texture2D.blackTexture);
+                buffer.ReleaseTemporaryRT(EyeJuiceMask.Texture);
             }
             return drawn;
         }

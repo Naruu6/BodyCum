@@ -18,7 +18,8 @@ internal static class PackHairShader
         "_HairJuiceParams", "_HairSourceTex_ST", "_HairAlphaTex_ST", "_HairAlphaParams", "_HairPatternTex_ST"
     };
     internal static readonly string[] SkinVectors = HairVectors.Concat(new[] { "_SkinMask_ST", "_InnerBustGain" }).ToArray();
-    internal static readonly string[] SkinTextures = HairTextures.Concat(new[] { "_SkinMask" }).ToArray();
+    internal const string EyeMaskGlobal = "_BodyCumEyeMask";
+    internal static readonly string[] SkinTextures = HairTextures.Concat(new[] { "_SkinMask", EyeMaskGlobal }).ToArray();
 
     public static int Main(string[] args)
     {
@@ -138,7 +139,7 @@ internal static class PackHairShader
             Shader packed = check.Cabinet.LoadComponent(ShaderBundleWriter.ShaderPathId);
             var pass = packed.m_ParsedForm.m_SubShaders.Single().m_Passes.Single();
             if (check.Cabinet.Bundle.m_Container.Single().Key != address ||
-                !vectors.Concat(textures).SequenceEqual(packed.m_ParsedForm.m_PropInfo.m_Props.Select(p => p.m_Name)) ||
+                !vectors.Concat(textures.Where(name => name != EyeMaskGlobal)).SequenceEqual(packed.m_ParsedForm.m_PropInfo.m_Props.Select(p => p.m_Name)) ||
                 packed.m_ParsedForm.m_Name != shaderName || pass.progVertex.m_SubPrograms.Single().m_BlobIndex != 0 ||
                 pass.progFragment.m_SubPrograms.Single().m_BlobIndex != 1)
                 throw new InvalidDataException("Projection shader bundle did not round-trip.");
@@ -209,6 +210,7 @@ internal static class PackHairShader
         }
         for (int slot = 0; slot < textures.Length; slot++)
         {
+            if (textures[slot] == EyeMaskGlobal) continue;
             var property = BuildProperty(texture, textures[slot], new float[4]);
             // Projection patterns and region masks contribute no coverage until supplied at runtime.
             if (slot >= 2)

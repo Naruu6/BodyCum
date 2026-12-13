@@ -8,10 +8,10 @@ BodyCum adds extra controls to **Status → Juices** in CharaStudio. Set the col
 
 Both editions are available in the [BodyCum release](https://github.com/Naruu6/BodyCum/releases/tag/v1.0.1).
 
-| Game | Plugin version | Download |
-| --- | --- | --- |
-| Koikatsu (KK) | 1.0.3 | [KK_BodyCum.dll](https://github.com/Naruu6/BodyCum/releases/download/v1.0.1/KK_BodyCum.dll) |
-| Koikatsu Sunshine (KKS) | 1.0.2 | [KKS_BodyCum.dll](https://github.com/Naruu6/BodyCum/releases/download/v1.0.1/KKS_BodyCum.dll) |
+| Game | Plugin version | Download | Source |
+| --- | --- | --- | --- |
+| Koikatsu (KK) | 1.0.3 | [KK_BodyCum.dll](https://github.com/Naruu6/BodyCum/releases/download/v1.0.1/KK_BodyCum.dll) | [KK source](https://github.com/Naruu6/BodyCum/archive/refs/tags/v1.0.3.zip) |
+| Koikatsu Sunshine (KKS) | 1.0.2 | [KKS_BodyCum.dll](https://github.com/Naruu6/BodyCum/releases/download/v1.0.1/KKS_BodyCum.dll) | [KKS source](https://github.com/Naruu6/BodyCum/archive/refs/tags/kks-v1.0.2.zip) |
 
 ## Get started on Koikatsu (KK)
 

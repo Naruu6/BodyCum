@@ -11,8 +11,8 @@ namespace BodyCum
     internal sealed partial class NativeJuiceMaterials
     {
         private const string BakeResource = "BodyCum.Resources.CustomJuiceColor.BustBake.bundle";
-        private const string NormalTexture = "_Texture3";
-        private const string NativeTiling = "_LiquidTiling";
+        private const string NormalTexture = BaseLiquidExtension.NormalProperty;
+        private const string NativeTiling = BaseLiquidExtension.TilingProperty;
         private Material _bustBake;
         private bool _bustBakeTried;
         private Camera _materialOverrideCamera;
@@ -69,32 +69,40 @@ namespace BodyCum
             {
                 var p = layer.FaceAndBelly;
                 var source = layer.Source;
+                Material copy = null;
+                if (layer.ExtendedLiquid != null && BaseLiquidExtension.CanApply(source))
+                {
+                    copy = PrepareRenderMaterial(layer.Renderer, layer.Index, source, frame);
+                    layer.ExtendedLiquid.Apply(copy);
+                }
+                var liquidMaterial = copy ? copy : source;
                 var extra = new Vector4(p.z, p.w, layer.InnerBustGain.x, layer.InnerBustGain.y);
                 if (extra == Vector4.zero || layer.BodyTiers.x <= 0f ||
-                    !source || !source.HasProperty("_liquidftop") || !source.HasProperty(BodyLiquidTexture) ||
-                    !source.GetTexture(BodyLiquidTexture) || !source.HasProperty("_liquidmask")) continue;
+                    !liquidMaterial || !liquidMaterial.HasProperty("_liquidftop") || !liquidMaterial.HasProperty(BodyLiquidTexture) ||
+                    !liquidMaterial.GetTexture(BodyLiquidTexture) || !liquidMaterial.HasProperty(BaseLiquidExtension.MaskProperty)) continue;
                 if (!_bustBakeTried)
                 {
                     _bustBakeTried = true;
                     var shader = JuiceProjectionShader.Load(_log, BakeResource, "assets/bodycum/bust_pattern_bake.shader", "Hidden/BodyCum/BustPatternBake");
                     if (shader) _bustBake = new Material(shader) { hideFlags = HideFlags.HideAndDontSave };
                 }
-                if (!_bustBake) break;
+                if (!_bustBake) continue;
                 var pattern = GetBustAtlas(layer.Pattern, layer.PatternTransform, extra, frame);
                 if (!pattern) continue;
-                Texture normal = source.HasProperty(NormalTexture) ? source.GetTexture(NormalTexture) : null;
+                Texture normal = liquidMaterial.HasProperty(NormalTexture) ? liquidMaterial.GetTexture(NormalTexture) : null;
                 RenderTexture warpedNormal = null;
                 if (normal)
                 {
-                    var tiling = source.HasProperty(NativeTiling) ? source.GetVector(NativeTiling) : new Vector4(0, 0, 1, 1);
-                    var st = source.GetTextureScale(NormalTexture);
-                    var offset = source.GetTextureOffset(NormalTexture);
+                    var tiling = liquidMaterial.HasProperty(NativeTiling) ? liquidMaterial.GetVector(NativeTiling) : new Vector4(0, 0, 1, 1);
+                    var st = liquidMaterial.GetTextureScale(NormalTexture);
+                    var offset = liquidMaterial.GetTextureOffset(NormalTexture);
                     var transform = new Vector4(st.x * tiling.z, st.y * tiling.w, offset.x + st.x * tiling.x, offset.y + st.y * tiling.y);
                     warpedNormal = GetBustAtlas(normal, transform, extra, frame);
                     if (!warpedNormal) continue;
                 }
-                var copy = PrepareRenderMaterial(layer.Renderer, layer.Index, source, frame);
-                if (source.HasProperty(NativeTiling)) copy.SetVector(NativeTiling, new Vector4(0, 0, 1, 1));
+                if (!copy)
+                    copy = PrepareRenderMaterial(layer.Renderer, layer.Index, source, frame);
+                if (copy.HasProperty(NativeTiling)) copy.SetVector(NativeTiling, new Vector4(0, 0, 1, 1));
                 SetRawAtlas(copy, BodyLiquidTexture, pattern);
                 if (warpedNormal) SetRawAtlas(copy, NormalTexture, warpedNormal);
             }

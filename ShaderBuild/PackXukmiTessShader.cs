@@ -176,7 +176,7 @@ internal static class PackXukmiTessShader
         var texture = props.Single(p => p.m_Name == "_MainTex");
         foreach (var name in Vectors)
             props.Add(PackHairShader.BuildProperty(vector, name, new float[4]));
-        foreach (var name in Textures)
+        foreach (var name in Textures.Where(name => name != PackHairShader.EyeMaskGlobal))
             props.Add(PackHairShader.BuildProperty(texture, name, new float[4]));
     }
 }

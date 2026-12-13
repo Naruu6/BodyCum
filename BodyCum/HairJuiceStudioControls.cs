@@ -111,15 +111,14 @@ namespace BodyCum
             string identity;
             if (!TryGetSlot(character, _slotIndex, out root, out identity))
             {
-                _slotIndex = FirstSelectedSlot(character, profile);
+                _slotIndex = profile == null ? -1 : FindSlot(character, -1, 1, profile);
                 if (_slotIndex < 0)
                     _slotIndex = FindSlot(character, -1, 1);
                 TryGetSlot(character, _slotIndex, out root, out identity);
             }
 
             var hasSlot = _slotIndex >= 0 && root && identity != null;
-            string selectedAsset;
-            var hasSelection = hasSlot && profile != null && profile.Slots.TryGetValue(_slotIndex, out selectedAsset) && selectedAsset == identity;
+            var hasSelection = hasSlot && profile != null && profile.IsSlotSelected(_slotIndex, identity, _regularHair);
             _slot.interactable = hasSlot;
             _previous.interactable = _next.interactable = hasSlot;
             SetButtonColors(_slot, hasSelection);
@@ -180,20 +179,7 @@ namespace BodyCum
         private bool TryGetSlot(ChaControl character, int slot, out GameObject root, out string identity) =>
             JuiceSurfaceEffects.TryGetHairSlot(character, slot, _regularHair, out root, out identity);
 
-        private int FirstSelectedSlot(ChaControl character, HairJuiceProfile profile)
-        {
-            if (profile != null)
-            {
-                var found = int.MaxValue;
-                foreach (var entry in profile.Slots)
-                    if (entry.Key < found && TryGetSlot(character, entry.Key, out _, out var identity) && identity == entry.Value)
-                        found = entry.Key;
-                return found == int.MaxValue ? -1 : found;
-            }
-            return -1;
-        }
-
-        private int FindSlot(ChaControl character, int current, int direction)
+        private int FindSlot(ChaControl character, int current, int direction, HairJuiceProfile selection = null)
         {
             var count = character ? (_regularHair ? character.objHair : character.objAccessory)?.Length ?? 0 : 0;
             if (current < 0 || current >= count)
@@ -201,7 +187,8 @@ namespace BodyCum
             for (var offset = 1; offset <= count; offset++)
             {
                 var index = (current + direction * offset + count) % count;
-                if (TryGetSlot(character, index, out _, out _))
+                if (TryGetSlot(character, index, out _, out var identity) &&
+                    (selection == null || selection.IsSlotSelected(index, identity, _regularHair)))
                     return index;
             }
             return -1;
@@ -219,11 +206,8 @@ namespace BodyCum
         {
             if (_character == null || !TryGetSlot(_character.charInfo, _slotIndex, out _, out var identity))
                 return;
-            var slots = BodyCumPlugin.SurfaceEffects.EditHairProfile(_character, _regularHair).Slots;
-            if (slots.TryGetValue(_slotIndex, out var selected) && selected == identity)
-                slots.Remove(_slotIndex);
-            else
-                slots[_slotIndex] = identity;
+            var profile = BodyCumPlugin.SurfaceEffects.EditHairProfile(_character, _regularHair);
+            profile.SetSlotSelected(_slotIndex, identity, _regularHair, !profile.IsSlotSelected(_slotIndex, identity, _regularHair));
             Refresh();
         }
 

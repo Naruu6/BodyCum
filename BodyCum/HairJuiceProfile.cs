@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using UnityEngine;
 
 namespace BodyCum
@@ -20,19 +21,104 @@ namespace BodyCum
         internal int Size = DefaultSize;
 
         internal readonly Dictionary<int, string> Slots = new Dictionary<int, string>();
+        private HashSet<int> _accessoryExclusions;
         internal HashSet<Transform> RestoredAccessoryRoots;
 
-        internal bool HasValues => Level != 0 || Horizontal != 0 || Vertical != 0 || Size != DefaultSize || Slots.Count != 0;
+        internal bool AllAccessories => _accessoryExclusions != null;
+        internal bool HasSelectedSlots => AllAccessories || Slots.Count != 0;
+        internal bool HasValues => Level != 0 || Horizontal != 0 || Vertical != 0 || Size != DefaultSize || HasSelectedSlots;
+
+        internal IEnumerable<int> SlotsToCheck(int slotCount) =>
+            AllAccessories ? Enumerable.Range(0, slotCount) : (IEnumerable<int>)Slots.Keys;
+
+        internal bool IsSlotSelected(int slot, string identity, bool regularHair)
+        {
+            if (regularHair)
+                return Slots.TryGetValue(slot, out var asset) && asset == identity;
+            return AllAccessories ? !_accessoryExclusions.Contains(slot) : Slots.ContainsKey(slot);
+        }
+
+        internal void SetSlotSelected(int slot, string identity, bool regularHair, bool selected)
+        {
+            if (!regularHair && AllAccessories)
+            {
+                if (selected)
+                    _accessoryExclusions.Remove(slot);
+                else
+                    _accessoryExclusions.Add(slot);
+            }
+            else if (selected)
+                Slots[slot] = identity;
+            else
+                Slots.Remove(slot);
+        }
+
+        internal void SetAllAccessories(bool selected)
+        {
+            Slots.Clear();
+            _accessoryExclusions = selected ? new HashSet<int>() : null;
+            if (selected && Level == 0)
+                Level = 1;
+        }
 
         internal HairJuiceProfile Copy()
         {
             var copy = new HairJuiceProfile { Level = Level, Horizontal = Horizontal, Vertical = Vertical, Size = Size };
             foreach (var entry in Slots)
                 copy.Slots.Add(entry.Key, entry.Value);
+            if (AllAccessories)
+                copy._accessoryExclusions = new HashSet<int>(_accessoryExclusions);
             return copy;
         }
 
-        internal byte[] Serialize()
+        internal byte[] Serialize() => SerializeSlots(Slots);
+
+        internal byte[] SerializeAccessories(ChaControl character)
+        {
+            // Preserve the legacy asset IDs for empty selected slots and refresh the IDs of equipped items.
+            var slots = AllAccessories ? new Dictionary<int, string>() : new Dictionary<int, string>(Slots);
+            var count = character ? character.objAccessory?.Length ?? 0 : 0;
+            foreach (var slot in SlotsToCheck(count))
+            {
+                if (IsSlotSelected(slot, null, false) && JuiceSurfaceEffects.TryGetAccessory(character, slot, out _, out var identity))
+                    slots[slot] = identity;
+            }
+            return SerializeSlots(slots);
+        }
+
+        // This companion record preserves All ON and its exceptions for future accessories.
+        internal byte[] SerializeAccessoryExclusions()
+        {
+            using (var stream = new MemoryStream())
+            using (var writer = new BinaryWriter(stream))
+            {
+                writer.Write((byte)1);
+                foreach (var slot in _accessoryExclusions.OrderBy(slot => slot))
+                    writer.Write(slot);
+                return stream.ToArray();
+            }
+        }
+
+        internal void RestoreAccessoryExclusions(byte[] data)
+        {
+            if (data.Length == 0 || data[0] != 1 || (data.Length - 1) % sizeof(int) != 0)
+                return;
+            var exclusions = new HashSet<int>();
+            using (var stream = new MemoryStream(data, false))
+            using (var reader = new BinaryReader(stream))
+            {
+                stream.Position = 1;
+                while (stream.Position < stream.Length)
+                {
+                    var slot = reader.ReadInt32();
+                    if (slot < 0 || !exclusions.Add(slot))
+                        return;
+                }
+            }
+            _accessoryExclusions = exclusions;
+        }
+
+        private byte[] SerializeSlots(Dictionary<int, string> slots)
         {
             using (var stream = new MemoryStream())
             using (var writer = new BinaryWriter(stream))
@@ -42,8 +128,8 @@ namespace BodyCum
                 writer.Write((sbyte)Horizontal);
                 writer.Write((sbyte)Vertical);
                 writer.Write((byte)Size);
-                writer.Write(Slots.Count);
-                foreach (var entry in Slots)
+                writer.Write(slots.Count);
+                foreach (var entry in slots)
                 {
                     writer.Write(entry.Key);
                     writer.Write(entry.Value);

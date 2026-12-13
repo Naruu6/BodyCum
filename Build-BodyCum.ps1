@@ -72,10 +72,11 @@ $references += (Find-InstalledAssembly 'KKAPI.dll' 'KKAPI.dll'),
     (Find-InstalledAssembly 'ExtensibleSaveFormat.dll' 'KK_BepisPlugins\ExtensibleSaveFormat.dll')
 
 $output = New-Item -ItemType Directory -Path $OutputDirectory -Force
-$dll = Join-Path $output.FullName 'BodyCum.dll'
+$dll = Join-Path $output.FullName 'KK_BodyCum.dll'
 $arguments = @('/noconfig', '/nologo', '/nostdlib+', '/target:library', '/optimize+', "/out:$dll")
 $arguments += $references | ForEach-Object { '/reference:' + (Resolve-Path -LiteralPath $_).Path }
-$arguments += ($bundles + (Join-Path $resources 'HairDirectionRegions.png') + (Join-Path $resources 'KKShadersPlus-LICENSE.txt')) | ForEach-Object {
+$arguments += ($bundles + (Join-Path $resources 'BaseLiquidExtension.bundle') +
+    (Join-Path $resources 'HairDirectionRegions.png') + (Join-Path $resources 'KKShadersPlus-LICENSE.txt')) | ForEach-Object {
     $path = (Resolve-Path -LiteralPath $_).Path
     '/resource:' + $path + ',BodyCum.Resources.' + [IO.Path]::GetFileName($path)
 }

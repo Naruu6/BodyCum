@@ -65,10 +65,12 @@ Texture2D _HairSourceTex : register(t0);
 Texture2D _HairAlphaTex : register(t1);
 Texture2D _HairPatternTex : register(t2);
 Texture2D _SkinMask : register(t3);
+Texture2D _BodyCumEyeMask : register(t4);
 SamplerState sampler_HairSourceTex : register(s0);
 SamplerState sampler_HairAlphaTex : register(s1);
 SamplerState sampler_HairPatternTex : register(s2);
 SamplerState sampler_SkinMask : register(s3);
+SamplerState sampler_BodyCumEyeMask : register(s4);
 
 #include "BustPatternWarp.hlsl"
 
@@ -76,8 +78,20 @@ SamplerState sampler_SkinMask : register(s3);
 
 static const float ProjectionFlagSampleSourceAlpha = 1.0;
 static const float ProjectionFlagXukmiSkinCutout = 32.0;
+static const float ProjectionFlagEyeMaskWriter = 64.0;
 
 float4 main(SkinFragment input) : SV_Target {
+    if (_HairJuiceParams.z == ProjectionFlagEyeMaskWriter) {
+        float2 eyeUv = input.uv * _HairSourceTex_ST.xy + _HairSourceTex_ST.zw;
+        clip(_HairSourceTex.Sample(sampler_HairSourceTex, eyeUv).a - .025);
+        return 1.0;
+    }
+    if (_HairJuiceParams.x > .5) {
+        uint width, height;
+        _BodyCumEyeMask.GetDimensions(width, height);
+        float2 eyeUv = input.position.xy / float2(width, height);
+        clip(.5 - _BodyCumEyeMask.SampleLevel(sampler_BodyCumEyeMask, eyeUv, 0).r);
+    }
     // The skin pass receives either cutout mode by itself.
     bool xukmi = _HairJuiceParams.z == ProjectionFlagXukmiSkinCutout;
     float sourceAlpha = 1.0;

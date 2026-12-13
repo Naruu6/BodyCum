@@ -10,6 +10,8 @@ BodyCum runs on Koikatsu CharaStudio with [BepInEx](https://github.com/BepInEx/B
 
 The DLL embeds shader data derived from Koikatsu and [nHaruka's KKUTS v2.3](https://ux.getuploader.com/nHaruka_KK/download/150). The redistribution terms for those builds are unverified. See [Rendering resources](docs/ASSET-PROVENANCE.md) for the exact files and their sources.
 
+The DLL includes textures from Base Liquid Extension v1.1 by ymgpt. The mod manifest provides no redistribution terms.
+
 BodyCum also embeds vertex, hull, and domain programs from xukmi's KKShadersPlus under the [MIT license](BodyCum/Resources/KKShadersPlus-LICENSE.txt).
 
 The cover uses Gorvex lettering. The typeface is covered by [the font publisher's license](https://www.myfonts.com/products/regular-gorvex-1215162/licenses).

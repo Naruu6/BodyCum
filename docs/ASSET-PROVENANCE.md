@@ -4,6 +4,7 @@ BodyCum reads the body mask from the installed game while Studio is running. The
 
 | Resource | Where it comes from |
 | --- | --- |
+| `BaseLiquidExtension.bundle` | Pattern, normal map, and mask from Base Liquid Extension v1.1 by ymgpt |
 | `CustomJuiceColor.bundle` | Modified native Koikatsu skin shader data |
 | `CustomJuiceColor.KKUTS_Tess.bundle` | Modified tessellation shader data from [nHaruka's KKUTS v2.3](https://ux.getuploader.com/nHaruka_KK/download/150) |
 | `CustomJuiceColor.Hair.bundle` | BodyCum projection HLSL packaged with the Unity 5.6 shader serialization template |

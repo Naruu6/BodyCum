@@ -45,7 +45,11 @@ namespace BodyCum
                     data.data[TongueKey(entry.Key)] = new[] { tongue };
                 var profile = hair.Get(character);
                 if (profile != null && profile.HasValues)
-                    data.data[HairKey(entry.Key)] = profile.Serialize();
+                {
+                    data.data[HairKey(entry.Key)] = profile.SerializeAccessories(character.charInfo);
+                    if (profile.AllAccessories)
+                        data.data[AccessoryExclusionsKey(entry.Key)] = profile.SerializeAccessoryExclusions();
+                }
                 var regularHair = hair.GetHairProfile(character, true);
                 if (regularHair != null && regularHair.HasValues)
                     data.data[RegularHairKey(entry.Key)] = regularHair.Serialize();
@@ -106,7 +110,11 @@ namespace BodyCum
                 {
                     var profile = HairJuiceProfile.Deserialize(hairData, false);
                     if (profile != null)
+                    {
+                        if (data.data.TryGetValue(AccessoryExclusionsKey(entry.Key), out value) && value is byte[] exclusions)
+                            profile.RestoreAccessoryExclusions(exclusions);
                         hair.RestoreAccessoryProfile(character, profile);
+                    }
                 }
                 if (data.data.TryGetValue(RegularHairKey(entry.Key), out value) && value is byte[] regularHairData)
                 {
@@ -189,6 +197,7 @@ namespace BodyCum
         private static string TongueKey(int id) => Key(id) + ".tongue";
 
         private static string HairKey(int id) => Key(id) + ".hair";
+        private static string AccessoryExclusionsKey(int id) => Key(id) + ".accessoryExclusions";
         private static string RegularHairKey(int id) => Key(id) + ".regularHair";
 
         private static string ClothesKey(int id) => Key(id) + ".clothes";
