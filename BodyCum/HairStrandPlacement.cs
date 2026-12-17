@@ -10,19 +10,40 @@ namespace BodyCum
 
         // All selected slots of one character share the same frozen head frame. Draw only after
         // gathering them so both renderers see the same decision in this camera pass.
-        private void PrepareStrandLayout()
+        private void PrepareStrandLayout(bool regularHair)
         {
             if (_strandParts.Count == 0) return;
+            var reuseGroup = !regularHair;
             var previous = _strandParts[0].StrandGroup;
             var same = previous != null && previous.Length == _strandParts.Count;
             for (var i = 0; i < _strandParts.Count; i++)
             {
                 var part = _strandParts[i];
+                var reference = part.Reference;
+                if (!regularHair && reference.CaptureUntil >= 0)
+                    reference.CaptureUntil = -1;
+                reuseGroup &= reference.ReusingLayout;
                 same = same && previous[i] == part && part.StrandGroup == previous;
             }
             if (same) return;
 
             var group = _strandParts.ToArray();
+            foreach (var part in group)
+            {
+                part.StrandGroup = group;
+                RememberStrandMaterials(part, part.Renderer.sharedMaterials);
+                if (reuseGroup)
+                    ApplyStrandLayout(part, part.Reference.StrandPhases, accessory: true);
+            }
+
+            // Mixed groups still need cross-slot overlap correction. Fully restored
+            // groups skip geometry reads and keep their original offsets.
+            if (!reuseGroup)
+                BuildStrandLayout(group, regularHair);
+        }
+
+        private void BuildStrandLayout(SurfaceMesh[] group, bool regularHair)
+        {
             var readable = new List<SurfaceMesh>();
             var input = new List<HairStrandLayout.Part>();
             var nativeHair = new HashSet<Renderer>();
@@ -30,12 +51,7 @@ namespace BodyCum
             var scanned = new HashSet<Transform>();
             foreach (var part in group)
             {
-                part.StrandGroup = group;
-                var materials = part.Renderer.sharedMaterials;
-                part.StrandMaterials = materials;
-                part.StrandShaders = new Shader[materials.Length];
-                for (var m = 0; m < materials.Length; m++)
-                    part.StrandShaders[m] = materials[m] ? materials[m].shader : null;
+                var materials = part.StrandMaterials;
                 try
                 {
                     var geometry = part.Snapshot ? part.Snapshot : part.Source;
@@ -62,16 +78,37 @@ namespace BodyCum
             var phases = HairStrandLayout.Build(input);
             for (var i = 0; i < readable.Count; i++)
             {
-                if (SameStrandPhases(readable[i].StrandCoordinates, phases[i])) continue;
-                try
+                var part = readable[i];
+                var reference = part.Reference;
+                // Reloaded materials can temporarily misclassify a strand as decoration.
+                ApplyStrandLayout(part, reference.ReusingLayout ? reference.StrandPhases : phases[i], !regularHair);
+            }
+        }
+
+        private void ApplyStrandLayout(SurfaceMesh part, float[] offsets, bool accessory)
+        {
+            try
+            {
+                if (!SameStrandPhases(part.StrandCoordinates, offsets))
+                    SetStrandPhases(part, offsets);
+                if (accessory)
                 {
-                    SetStrandPhases(readable[i], phases[i]);
-                }
-                catch (UnityException error)
-                {
-                    _log.LogDebug("Could not set strand coordinates on " + readable[i].Source.name + ": " + error.Message);
+                    part.Reference.StrandPhases = offsets;
+                    part.Reference.HasLayout = true;
                 }
             }
+            catch (UnityException error)
+            {
+                _log.LogDebug("Could not set strand coordinates on " + part.Source.name + ": " + error.Message);
+            }
+        }
+
+        private static void RememberStrandMaterials(SurfaceMesh part, Material[] materials)
+        {
+            part.StrandMaterials = materials;
+            part.StrandShaders = new Shader[materials.Length];
+            for (var m = 0; m < materials.Length; m++)
+                part.StrandShaders[m] = materials[m] ? materials[m].shader : null;
         }
 
         private static bool SameStrandPhases(List<Vector4> current, float[] phases)

@@ -20,6 +20,17 @@ namespace BodyCum
         internal List<Vector3> Coordinates;
         // Runtime-only settling period. Saved placements are restored as committed coordinates.
         internal int CaptureUntil = -1;
+        internal int InactiveSince = -1;
+        // Runtime only. A null phase array is a valid layout with no overlap correction.
+        internal float[] StrandPhases;
+        internal bool HasLayout;
+        internal bool ReusingLayout;
+
+        internal void ResumeLayout()
+        {
+            InactiveSince = -1;
+            ReusingLayout = HasLayout;
+        }
 
         internal SurfaceProjectionReference Copy() => new SurfaceProjectionReference
         {
@@ -51,6 +62,61 @@ namespace BodyCum
 
         internal readonly Dictionary<string, SurfaceProjectionReference> References =
             new Dictionary<string, SurfaceProjectionReference>(StringComparer.Ordinal);
+
+        // Keep the original renderer keys and coordinate lists in place. Only the on/off
+        // switch follows the slot. Bound memory for items replaced during a long session.
+        private const int InactiveMeshLimit = 256;
+        private const int InactiveVertexLimit = 524288;
+
+        // Eviction is independent of visibility and of whether a slot's effect is enabled.
+        // One character can bind many renderers in the same frame.
+        internal int LastAccessoryScan = -1;
+
+        internal void TrimAccessories(List<string> equipped, int frame)
+        {
+            LastAccessoryScan = frame;
+            int meshes = 0, vertices = 0;
+            foreach (var entry in References)
+            {
+                if (!entry.Key.StartsWith("accessory/", StringComparison.Ordinal)) continue;
+                var item = entry.Value;
+                if (MatchesSlot(equipped, entry.Key))
+                {
+                    if (item.InactiveSince >= 0) item.ResumeLayout();
+                    continue;
+                }
+                if (item.InactiveSince < 0) item.InactiveSince = frame;
+                meshes++;
+                vertices += item.VertexCount;
+            }
+            if (meshes <= InactiveMeshLimit && vertices <= InactiveVertexLimit) return;
+
+            // Evict whole batches, never a subset of the meshes replaced together.
+            var unused = new List<string>();
+            foreach (var entry in References)
+                if (entry.Value.InactiveSince >= 0)
+                    unused.Add(entry.Key);
+            unused.Sort((a, b) => References[a].InactiveSince.CompareTo(References[b].InactiveSince));
+            int batch = -1;
+            foreach (var key in unused)
+            {
+                var item = References[key];
+                if (item.InactiveSince != batch && meshes <= InactiveMeshLimit && vertices <= InactiveVertexLimit)
+                    break;
+                batch = item.InactiveSince;
+                meshes--;
+                vertices -= item.VertexCount;
+                References.Remove(key);
+            }
+        }
+
+        internal static bool MatchesSlot(List<string> slots, string key)
+        {
+            foreach (var slot in slots)
+                if (key.StartsWith(slot, StringComparison.Ordinal))
+                    return true;
+            return false;
+        }
 
         internal SurfaceProjectionState Copy()
         {

@@ -101,6 +101,7 @@ namespace BodyCum
                 return;
             // Prime native skinned geometry before visibility/culling, then verify the final pose
             // again immediately before drawing. The pose stamp reuses identical work between hooks.
+            KKAPI.Chara.CharacterApi.CharacterReloaded += OnAccessoryReload;
             Camera.onPreCull += PrepareCameraGeometry;
             Camera.onPreRender += RecordCamera;
             Camera.onPreRender += _native.BeginMaterialOverrides;
@@ -112,6 +113,7 @@ namespace BodyCum
         {
             if (_subscribed)
             {
+                KKAPI.Chara.CharacterApi.CharacterReloaded -= OnAccessoryReload;
                 Camera.onPreCull -= PrepareCameraGeometry;
                 Camera.onPreRender -= RecordCamera;
                 Camera.onPreRender -= _native.BeginMaterialOverrides;
@@ -238,6 +240,7 @@ namespace BodyCum
                     _slotRenderers.Add(character.objHair);
                 _strandParts.Clear();
                 _selectedAccessories.Clear();
+                var placementReady = true;
                 var slotCount = (regularHair ? character.objHair : character.objAccessory)?.Length ?? 0;
                 foreach (var slot in profile.SlotsToCheck(slotCount))
                 {
@@ -252,10 +255,11 @@ namespace BodyCum
                     }
                     if (!EnsureShader())
                         break;
-                    PrepareHairSlot(entry.Key, root, head.transform, slotKey, frame);
+                    placementReady &= PrepareHairSlot(entry.Key, root, head.transform, slotKey, frame);
                     _selectedAccessories.Add(new AccessorySelection { Root = root, SlotKey = slotKey });
                 }
-                PrepareStrandLayout();
+                if (placementReady)
+                    PrepareStrandLayout(regularHair);
                 foreach (var selection in _selectedAccessories)
                 {
                     if (!prepareOnly)
@@ -370,7 +374,7 @@ namespace BodyCum
                     !TryGetSurfaceMesh(actor, renderer, root.transform, anchor, slotKey, frame, true, out var surface))
                     continue;
                 var pendingPlacement = surface.Reference.CaptureUntil >= frame;
-                if (hairSurface && surface.StrandGroup == null)
+                if (hairSurface && (pendingPlacement || surface.StrandGroup == null))
                     continue;
                 if (adaptiveHair && surface.StrandGroup != null && !SameStrandShaders(surface, sources))
                     surface.StrandGroup = null;
