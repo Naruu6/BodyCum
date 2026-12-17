@@ -4,7 +4,7 @@
 
 KKS BodyCum adds color, opacity, density, and brightness controls to **Status → Juices** in **Koikatsu Sunshine CharaStudio**. Pick which hair, accessories, and clothing slots get the effect and save the scene to keep their placement.
 
-1. Close CharaStudio and download [KKS_BodyCum.dll](https://github.com/Naruu6/BodyCum/releases/latest/download/KKS_BodyCum.dll) (v1.0.3) from the [shared BodyCum release](https://github.com/Naruu6/BodyCum/releases/latest).
+1. Close CharaStudio and download [KKS_BodyCum.dll](https://github.com/Naruu6/BodyCum/releases/latest/download/KKS_BodyCum.dll) (v1.0.3) from the [shared BodyCum release](https://github.com/Naruu6/BodyCum/releases).
 2. Place the DLL in `BepInEx/plugins` inside your Koikatsu Sunshine folder.
 3. Open CharaStudio, select a character, and go to **Status → Juices**.
 
