@@ -6,7 +6,7 @@ BodyCum adds extra controls to **Status → Juices** in CharaStudio. Set the col
 
 ## Downloads
 
-Both editions are available in the [BodyCum release](https://github.com/Naruu6/BodyCum/releases/latest).
+Both editions are available in the [BodyCum release](https://github.com/Naruu6/BodyCum/releases).
 
 | Game | Plugin version | Download | Source |
 | --- | --- | --- | --- |
