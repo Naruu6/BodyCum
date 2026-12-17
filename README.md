@@ -10,8 +10,8 @@ Both editions are available in the [BodyCum release](https://github.com/Naruu6/B
 
 | Game | Plugin version | Download | Source |
 | --- | --- | --- | --- |
-| Koikatsu (KK) | 1.0.3 | [KK_BodyCum.dll](https://github.com/Naruu6/BodyCum/releases/download/v1.0.1/KK_BodyCum.dll) | [KK source](https://github.com/Naruu6/BodyCum/archive/refs/tags/v1.0.3.zip) |
-| Koikatsu Sunshine (KKS) | 1.0.2 | [KKS_BodyCum.dll](https://github.com/Naruu6/BodyCum/releases/download/v1.0.1/KKS_BodyCum.dll) | [KKS source](https://github.com/Naruu6/BodyCum/archive/refs/tags/kks-v1.0.2.zip) |
+| Koikatsu (KK) | 1.0.4 | [KK_BodyCum.dll](https://github.com/Naruu6/BodyCum/releases/download/v1.0.1/KK_BodyCum.dll) | [KK source](https://github.com/Naruu6/BodyCum/archive/refs/tags/v1.0.4.zip) |
+| Koikatsu Sunshine (KKS) | 1.0.3 | [KKS_BodyCum.dll](https://github.com/Naruu6/BodyCum/releases/download/v1.0.1/KKS_BodyCum.dll) | [KKS source](https://github.com/Naruu6/BodyCum/archive/refs/tags/kks-v1.0.3.zip) |
 
 ## Get started on Koikatsu (KK)
 

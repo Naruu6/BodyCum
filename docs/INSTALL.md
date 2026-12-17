@@ -24,6 +24,8 @@ BodyCum works alongside the original [SkinEffects](https://github.com/ManlyMarco
 - Use **Juice color**, **Opacity**, **Density**, and **Brightness** to adjust the effect.
 - **Belly** and **Tongue** each have an amount setting. For **Hair**, **Accessory**, and **Clothes**, choose a slot, pick a level, and adjust **X**, **Y**, and **Size** to place the pattern. **All ON** and **All OFF** select or clear eligible slots together.
 
+**All ON** also covers empty accessory slots. If you turn a slot off, it stays off when you change characters or outfits, even if you equip a different accessory there. Save the scene to keep that choice. Pressing **All ON** again clears individual exceptions.
+
 Character settings and surface placements are saved with the scene.
 
 When you open a saved scene, the effect appears as soon as the hair accessory can be rendered. When you add or change a character, the hair effect may take a moment to appear. Custom meshes with unusual UVs or transparency may look different.

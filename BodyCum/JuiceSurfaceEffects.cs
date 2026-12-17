@@ -114,6 +114,7 @@ namespace BodyCum
                 return;
             // Prime native skinned geometry before visibility/culling, then verify the final pose
             // again immediately before drawing. The pose stamp reuses identical work between hooks.
+            KKAPI.Chara.CharacterApi.CharacterReloaded += OnAccessoryReload;
             Camera.onPreCull += OnCamera;
             Camera.onPreRender += OnCamera;
             Camera.onPreRender += _native.BeginMaterialOverrides;
@@ -125,6 +126,7 @@ namespace BodyCum
         {
             if (_subscribed)
             {
+                KKAPI.Chara.CharacterApi.CharacterReloaded -= OnAccessoryReload;
                 Camera.onPreCull -= OnCamera;
                 Camera.onPreRender -= OnCamera;
                 Camera.onPreRender -= _native.BeginMaterialOverrides;
@@ -251,7 +253,7 @@ namespace BodyCum
                 // Build overlapping strand offsets together once the new surfaces settle.
                 // Existing surfaces keep drawing their last completed layout while they wait.
                 if (placementReady)
-                    PrepareStrandLayout();
+                    PrepareStrandLayout(regularHair);
                 foreach (var selection in _selectedAccessories)
                 {
                     buffer = buffer ?? _cameraBuffers.Create(camera);

@@ -39,6 +39,8 @@ namespace BodyCum
             internal Mesh StrandRigidCopy;
             internal SurfaceMesh[] StrandGroup;
             internal int LastFrame;
+            internal int LastPlacementSample = -1;
+            internal int StableSamples;
             internal int BakeFrame = -1;
             internal int BakeCount;
             internal SurfacePoseStamp Pose;
@@ -47,17 +49,25 @@ namespace BodyCum
         internal SurfaceProjectionState GetSurfaceState(OCIChar actor) =>
             actor != null && _surfaceStates.TryGetValue(actor, out var state) ? state : null;
 
-        internal SurfaceProjectionState GetSurfaceStateForSave(OCIChar actor)
+        private static List<string> EquippedAccessories(ChaControl character)
+        {
+            var slots = new List<string>();
+            var count = character.objAccessory?.Length ?? 0;
+            for (var slot = 0; slot < count; slot++)
+                if (TryGetAccessory(character, slot, out _, out var identity))
+                    slots.Add(SurfaceSlotKey(false, slot, identity));
+            return slots;
+        }
+
+        internal SurfaceProjectionState GetSurfaceStateForSave(OCIChar actor) => EquippedState(actor, saving: true);
+
+        private SurfaceProjectionState EquippedState(OCIChar actor, bool saving)
         {
             var state = GetSurfaceState(actor);
             var character = actor?.charInfo;
             if (state == null || !character)
                 return state;
-            var valid = new List<string>();
-            if (character.objAccessory != null)
-                for (var slot = 0; slot < character.objAccessory.Length; slot++)
-                    if (TryGetAccessory(character, slot, out _, out var identity))
-                        valid.Add(SurfaceSlotKey(false, slot, identity));
+            var valid = EquippedAccessories(character);
             if (character.objHair != null)
                 for (var slot = 0; slot < character.objHair.Length; slot++)
                     if (RegularHairJuiceParts.TryGet(character, slot, out _, out var identity))
@@ -65,18 +75,24 @@ namespace BodyCum
             for (var slot = 0; slot < ClothesJuiceParts.SlotCount; slot++)
                 if (ClothesJuiceParts.TryGet(character, slot, out _, out var identity))
                     valid.Add(SurfaceSlotKey(true, slot, identity));
-            var obsolete = new List<string>();
-            foreach (var key in state.References.Keys)
-                if (!valid.Exists(prefix => key.StartsWith(prefix, StringComparison.Ordinal)))
-                    obsolete.Add(key);
-            foreach (var key in obsolete)
-                state.References.Remove(key);
-            // Saving commits the last valid displayed mapping, including initial warmup.
-            // Do not capture the current pose again or repaint after a manual edit.
-            foreach (var reference in state.References.Values)
-                if (reference != null)
-                    reference.CaptureUntil = -1;
-            return state;
+            // Saving the current card must not delete another card's runtime placement
+            // or freeze an accessory that is still loading.
+            var saved = new SurfaceProjectionState();
+            foreach (var entry in state.References)
+            {
+                if (!SurfaceProjectionState.MatchesSlot(valid, entry.Key))
+                    continue;
+                if (entry.Key.StartsWith("accessory/", StringComparison.Ordinal))
+                {
+                    // An OFF slot can still own a committed placement from a previous card.
+                    if (entry.Value.CaptureUntil >= 0)
+                        continue;
+                }
+                else if (saving)
+                    entry.Value.CaptureUntil = -1;
+                saved.References.Add(entry.Key, entry.Value);
+            }
+            return saved;
         }
 
         internal void SetSurfaceState(OCIChar actor, SurfaceProjectionState state)
@@ -90,7 +106,7 @@ namespace BodyCum
 
         internal void CopySurfaceState(OCIChar original, OCIChar copy)
         {
-            var state = GetSurfaceState(original);
+            var state = EquippedState(original, saving: false);
             SetSurfaceState(copy, state?.Copy());
         }
 
@@ -127,7 +143,7 @@ namespace BodyCum
                 : renderer.localToWorldMatrix;
             if (_surfaceMeshes.TryGetValue(renderer, out surface) &&
                 (surface.Source != source || surface.Actor != actor || surface.SlotKey != slotKey ||
-                    surface.Reference.VertexCount != source.vertexCount))
+                    surface.Reference.VertexCount != source.vertexCount || surface.Reference.InactiveSince >= 0))
             {
                 DestroySurfaceMesh(surface);
                 _surfaceMeshes.Remove(renderer);
@@ -156,16 +172,23 @@ namespace BodyCum
                     var state = GetSurfaceState(actor);
                     if (state == null)
                         _surfaceStates.Add(actor, state = new SurfaceProjectionState());
-                    PruneChangedSurfaceSlot(state, slotKey);
+                    var isAccessory = slotKey.StartsWith("accessory/", StringComparison.Ordinal);
+                    if (!isAccessory)
+                        PruneChangedSurfaceSlot(state, slotKey);
+                    else if (state.LastAccessoryScan != frame)
+                        state.TrimAccessories(EquippedAccessories(actor.charInfo), frame);
                     var topology = SurfaceTopology(surface.Snapshot ? surface.Snapshot : source);
                     state.References.TryGetValue(key, out var reference);
-                    if (reference == null || reference.VertexCount != source.vertexCount || reference.TopologyHash != topology ||
+                    if (reference == null || (isAccessory && reference.CaptureUntil >= 0) ||
+                        reference.VertexCount != source.vertexCount || reference.TopologyHash != topology ||
                         reference.MeshName != source.name || (skinned && (reference.Coordinates == null || reference.Coordinates.Count != source.vertexCount)))
                     {
                         reference = new SurfaceProjectionReference
                         {
                             VertexCount = source.vertexCount, TopologyHash = topology, MeshName = source.name,
-                            CaptureUntil = slotKey.StartsWith("accessory/", StringComparison.Ordinal)
+                            // A restored Studio accessory can commit its first valid layout before drawing.
+                            CaptureUntil = isAccessory &&
+                                Get(actor)?.RestoredAccessoryRoots?.Contains(root) == true
                                 ? -1 : frame + PlacementWarmupFrames,
                             MeshToAnchor = anchor.worldToLocalMatrix * drawMatrix,
                             Minimum = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity),
@@ -185,12 +208,20 @@ namespace BodyCum
                         }
                         state.References[key] = reference;
                     }
+                    // Rebind by matching slot, asset and topology. An intervening empty
+                    // slot has no renderer, so it cannot be used as the return signal.
+                    if (isAccessory) reference.ResumeLayout();
                     surface.Reference = reference;
                     surface.DrawMatrix = drawMatrix;
                     surface.Coordinates = reference.Coordinates;
                     if (surface.Snapshot)
                         surface.Snapshot.SetUVs(1, surface.Coordinates);
                     _surfaceMeshes.Add(renderer, surface);
+                }
+                else if (surface.Reference.HasLayout && frame - surface.LastFrame > 1)
+                {
+                    // A pooled renderer can disappear for a slot change without being destroyed.
+                    surface.Reference.ResumeLayout();
                 }
                 var settling = surface.Reference.CaptureUntil >= frame;
                 if ((updateSnapshot || settling) && surface.Snapshot &&
@@ -215,7 +246,10 @@ namespace BodyCum
                 if (settling)
                 {
                     var reference = surface.Reference;
+                    var accessory = slotKey.StartsWith("accessory/", StringComparison.Ordinal);
+                    var previousMatrix = reference.MeshToAnchor;
                     reference.MeshToAnchor = anchor.worldToLocalMatrix * (surface.Snapshot ? surface.DrawMatrix : drawMatrix);
+                    bool stable = accessory;
                     var minimum = new Vector3(float.PositiveInfinity, float.PositiveInfinity, float.PositiveInfinity);
                     var maximum = new Vector3(float.NegativeInfinity, float.NegativeInfinity, float.NegativeInfinity);
                     IncludeBounds(renderer.bounds, anchor.worldToLocalMatrix, ref minimum, ref maximum);
@@ -224,11 +258,23 @@ namespace BodyCum
                     if (surface.Snapshot)
                     {
                         var vertices = surface.Snapshot.vertices;
-                        surface.Coordinates.Clear();
-                        foreach (var vertex in vertices)
-                            surface.Coordinates.Add(reference.MeshToAnchor.MultiplyPoint3x4(vertex));
+                        for (int v = 0; v < vertices.Length; ++v)
+                        {
+                            var point = reference.MeshToAnchor.MultiplyPoint3x4(vertices[v]);
+                            if (stable && (point - surface.Coordinates[v]).sqrMagnitude > PlacementToleranceSquared)
+                                stable = false;
+                            surface.Coordinates[v] = point;
+                        }
                         surface.Snapshot.SetUVs(1, surface.Coordinates);
                     }
+                    else if (accessory)
+                    {
+                        for (int row = 0; row < 3; ++row)
+                            if ((previousMatrix.GetRow(row) - reference.MeshToAnchor.GetRow(row)).sqrMagnitude > PlacementToleranceSquared)
+                                stable = false;
+                    }
+                    if (accessory)
+                        ObserveAccessory(surface, frame, stable);
                 }
                 surface.LastFrame = frame;
                 _surfaceFailures.Remove(renderer);
@@ -247,6 +293,34 @@ namespace BodyCum
             }
         }
 
+        // Controller reload precedes delayed bone edits. Require an uninterrupted
+        // quiet interval in head space, counting a frame only once across cameras.
+        // Continuously animated meshes retain the original warmup as an upper bound.
+        private const float PlacementToleranceSquared = .0001f * .0001f;
+        private const int QuietFrames = 6;
+
+        private void OnAccessoryReload(object sender, KKAPI.Chara.CharaReloadEventArgs args)
+        {
+            foreach (var part in _surfaceMeshes.Values)
+                if (part.Reference.CaptureUntil >= 0 && part.Actor.charInfo == args.ReloadedCharacter)
+                    part.StableSamples = 0;
+        }
+
+        private static void ObserveAccessory(SurfaceMesh part, int frame, bool stable)
+        {
+            var materials = part.Renderer.sharedMaterials;
+            if (!SameStrandShaders(part, materials))
+            {
+                RememberStrandMaterials(part, materials);
+                stable = false;
+            }
+            if (!stable || frame - part.LastPlacementSample > 1)
+                part.StableSamples = 0;
+            else if (part.LastPlacementSample != frame)
+                part.StableSamples++;
+            part.LastPlacementSample = frame;
+        }
+
         private static void PruneChangedSurfaceSlot(SurfaceProjectionState state, string slotKey)
         {
             var slash = slotKey.IndexOf('/', slotKey.IndexOf('/') + 1);
@@ -263,12 +337,13 @@ namespace BodyCum
         {
             // Capture all parts together. A later camera angle or hidden hair card must not choose a new pose.
             var ready = true;
+            var accessory = slotKey.StartsWith("accessory/", StringComparison.Ordinal);
             root.GetComponentsInChildren(true, _renderers);
             foreach (var renderer in _renderers)
                 if (renderer && _slotRenderers.Contains(renderer.transform, root.transform) && SlotRenderers.GetMesh(renderer) &&
                     TryGetSurfaceMesh(actor, renderer, root.transform, anchor, slotKey, frame, false, out var surface))
                 {
-                    if (surface.Reference.CaptureUntil >= frame)
+                    if (surface.Reference.CaptureUntil >= frame && (!accessory || surface.StableSamples < QuietFrames))
                         ready = false;
                     else
                         _strandParts.Add(surface);

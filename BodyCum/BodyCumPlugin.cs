@@ -20,7 +20,7 @@ namespace BodyCum
     {
         internal const string GUID = "koikatsu.bodycum";
         internal const string PluginName = "KK_BodyCum";
-        internal const string Version = "1.0.3";
+        internal const string Version = "1.0.4";
         private const string SkinEffectsGuid = "Marco.SkinEffects";
         private const string LegacyConfigSection = "Custom Juice Color";
         private static readonly HashSet<OCIChar> DisabledCharacters = new HashSet<OCIChar>();
